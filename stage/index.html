@@ -182,7 +182,7 @@ const cardFor = h => `<span class="tt-kind">${esc(kindOf(h))}</span>` +
     : `<span title="${esc(c.type || 'link')} not supplied yet">${esc(c.label)}<i style="font-style:normal">TBD</i></span>`).join('')}</div>` : '');
 const arrowSvg = '<svg viewBox="0 0 100 100" width="27" height="27"><circle cx="50" cy="50" r="44" fill="#ffffff"/><path d="M28 58 L50 36 L72 58" fill="none" stroke="#111111" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
-const viewer = new Viewer({ container: 'viewer', panorama: null, defaultZoomLvl: 30, navbar: ['zoom', 'move', 'fullscreen'],
+const viewer = new Viewer({ container: 'viewer', panorama: null, defaultZoomLvl: 30, navbar: false,
   plugins: [[MarkersPlugin, {}]] });
 const markers = viewer.getPlugin(MarkersPlugin);
 
