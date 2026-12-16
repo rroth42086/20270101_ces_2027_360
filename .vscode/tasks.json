@@ -1,0 +1,51 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Serve tour (localhost:8027)",
+      "detail": "Staging server (static files + saves placements into the CSVs). Stop with the trash can in the terminal.",
+      "type": "shell",
+      "command": "python3 -I \"${workspaceFolder}/tools/stage_server.py\" \"${workspaceFolder}\" 8027",
+      "isBackground": true,
+      "problemMatcher": {
+        "pattern": {
+          "regexp": "^x^"
+        },
+        "background": {
+          "activesBegin": true,
+          "beginsPattern": "Serving HTTP",
+          "endsPattern": "Serving HTTP"
+        }
+      },
+      "presentation": {
+        "reveal": "silent",
+        "panel": "dedicated"
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
+    },
+    {
+      "label": "Open staging in Chrome",
+      "type": "shell",
+      "command": "open -a 'Google Chrome' http://localhost:8027/stage/",
+      "dependsOn": "Serve tour (localhost:8027)",
+      "problemMatcher": []
+    },
+    {
+      "label": "Check hotspots.csv",
+      "detail": "Row count, missing fields, link status",
+      "type": "shell",
+      "command": "python3 -I \"${workspaceFolder}/tools/check_hotspots.py\" \"${workspaceFolder}\"",
+      "problemMatcher": []
+    },
+    {
+      "label": "Rebuild map zones from map.ai",
+      "detail": "Re-extract layers 01-09 \u2192 map/zones.json",
+      "type": "shell",
+      "command": "python3 -I \"${workspaceFolder}/tools/ai_zones.py\" \"${workspaceFolder}\"",
+      "problemMatcher": []
+    }
+  ]
+}

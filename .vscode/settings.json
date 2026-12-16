@@ -1,0 +1,11 @@
+{
+  "files.autoSave": "afterDelay",
+  "files.autoSaveDelay": 800,
+  "editor.wordWrap": "on",
+  "files.encoding": "utf8",
+  "files.exclude": { "**/.DS_Store": true },
+  "files.watcherExclude": { "**/*.{jpg,jpeg,webp,png,mp4,mov}": true },
+  "workbench.editorAssociations": { "*.csv": "default" },
+  "rainbow_csv.enable_auto_csv_lint": true,
+  "git.openRepositoryInParentFolders": "never"
+}

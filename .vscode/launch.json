@@ -1,0 +1,13 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Debug staging in Chrome",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:8027/stage/",
+      "webRoot": "${workspaceFolder}",
+      "preLaunchTask": "Serve tour (localhost:8027)"
+    }
+  ]
+}

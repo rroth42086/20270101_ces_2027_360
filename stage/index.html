@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CES 2027 360 · STAGING</title>
+<!-- Same libraries as the reference tour (20261215_360_clean), pinned to exact versions:
+     @5 currently resolves to 5.15.1; three stays on 0.169.0 like the reference.
+     Development page: needs tools/stage_server.py (it saves placements into the CSVs). -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@photo-sphere-viewer/core@5.15.1/index.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@photo-sphere-viewer/markers-plugin@5.15.1/index.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; font-family: 'Formular', system-ui, sans-serif; color: #fff; }
+  body { display: flex; }
+  #viewer { flex: 1; height: 100%; isolation: isolate; }
+  #viewer.placing, #viewer.placing .psv-canvas-container { cursor: crosshair; }
+
+  /* staging panel: not part of the tour, development only */
+  #panel { width: 320px; height: 100%; overflow-y: auto; background: #111; border-left: 1px solid #333; font-size: 10pt; box-sizing: border-box; }
+  #panel header { position: sticky; top: 0; background: #111; padding: 10px 12px; border-bottom: 1px solid #333; z-index: 1; }
+  #panel h1, #panel h2 { margin: 0 0 6px; font: 700 8pt 'Formular', system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: #ffc200; }
+  #panel h2 { margin: 0; padding: 12px 12px 6px; color: rgba(255,255,255,0.55); }
+  #panel select, #panel button { background: #222; color: #fff; border: 1px solid #444; padding: 4px 6px; font: inherit; border-radius: 2px; }
+  #panel button { cursor: pointer; }
+  #panel button:hover { border-color: #ffc200; }
+  #panel button.on { background: #3a2f00; border-color: #ffc200; }
+  #scene { width: 100%; }
+  .row { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+  .row select { flex: 1; min-width: 0; }
+  #panel .hint { margin: 6px 0 0; color: rgba(255,255,255,0.55); line-height: 1.35; font-size: 9pt; }
+  #panel .msg { margin-top: 6px; color: #ffc200; min-height: 1.2em; }
+  #panel .msg.err { color: #ff8a65; }
+  ul.items { list-style: none; margin: 0; padding: 0; }
+  ul.items li { padding: 7px 12px; border-bottom: 1px solid #222; cursor: pointer; display: grid; grid-template-columns: 2em 1fr auto; gap: 2px 6px; align-items: start; }
+  ul.items li:hover { background: #1c1c1c; }
+  ul.items li.armed { background: #3a2f00; }
+  ul.items li.other { opacity: 0.45; }
+  ul.items .id { color: rgba(255,255,255,0.5); }
+  ul.items .hl { font-weight: 700; }
+  ul.items .meta { grid-column: 2 / 4; color: rgba(255,255,255,0.5); font-size: 8.5pt; }
+  ul.items .meta .warn { color: #ff8a65; }
+  ul.items .meta .ok { color: #81c784; }
+  ul.items .del { padding: 0 6px; line-height: 1.4; }
+  ul.items .empty { cursor: default; color: rgba(255,255,255,0.4); display: block; }
+
+  /* hotspot marker: placeholder dot until icons are designed */
+  .hs-dot { width: 28px; height: 28px; border-radius: 50%; background: #f84018; border: 2px solid #fff; box-sizing: border-box; box-shadow: 0 0 0 2px rgba(0,0,0,0.35); cursor: pointer; }
+  /* navigation arrows: same marker as the reference tour; pulse when the map zone they lead to is hovered */
+  .psv-marker.tour-arrow { cursor: pointer; }
+  .psv-marker.tour-arrow--focus svg { animation: arrow-pulse 0.9s ease-in-out infinite; transform-origin: center; }
+  @keyframes arrow-pulse {
+    0%, 100% { transform: scale(1); filter: drop-shadow(0 0 0 rgba(255, 194, 0, 0)); }
+    50% { transform: scale(1.3); filter: drop-shadow(0 0 6px rgba(255, 194, 0, 0.95)); }
+  }
+
+  /* tooltip + card styling follows the reference tour */
+  /* PSV tooltips are now only used by the navigation arrows */
+  .psv-tooltip { background: #000; border-radius: 2px; box-shadow: none; width: max-content; max-width: 300px; }
+  .psv-tooltip .psv-tooltip-content { padding: 0.7em; color: #fff; text-shadow: none; }
+  .psv-tooltip-content h1 { margin: 0; font: 400 12pt 'Formular', system-ui, sans-serif; }
+  .psv-tooltip-content h2 { margin: 0 0 0.4em; font: 700 8pt 'Formular', system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255,255,255,0.55); }
+
+  /* hotspot hover card: reference layout (type label, full-bleed thumbnail, title, full body) + CTA footer.
+     Its own element (not a PSV tooltip) so the pointer can move into it and click its links. */
+  #hovercard { position: fixed; z-index: 15; width: 320px; box-sizing: border-box; padding: 0.8em; background: #000; border-radius: 2px; color: #fff;
+    opacity: 0; visibility: hidden; transition: opacity 0.15s, visibility 0s 0.15s; }
+  #hovercard.show { opacity: 1; visibility: visible; transition: opacity 0.15s; }
+  #hovercard .tt-kind { display: block; margin: 0 0 0.6em; font: 700 8pt 'Formular', system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255,255,255,0.55); }
+  #hovercard img { display: block; width: calc(100% + 1.6em); aspect-ratio: 16 / 9; object-fit: cover; margin: 0 -0.8em 0.7em; }
+  #hovercard h1 { margin: 0 0 0.4em; font: 400 12pt 'Formular', system-ui, sans-serif; }
+  #hovercard h1:last-child { margin-bottom: 0; }
+  #hovercard p { margin: 0; font: 400 10pt 'Formular', system-ui, sans-serif; color: rgba(255,255,255,0.65); line-height: 1.4; }
+  #hovercard .ctas { margin-top: 0.9em; }
+  #hovercard .ctas a, #hovercard .ctas span { display: flex; justify-content: space-between; padding: 0.7em 0 0; margin-top: 0.7em; border-top: 1px solid rgba(255,255,255,0.2);
+    font: 700 8pt 'Formular', system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: #ffc200; text-decoration: none; }
+  #hovercard .ctas > :first-child { margin-top: 0; }
+  #hovercard .ctas a:hover { color: #fff; }
+  #hovercard .ctas span { color: rgba(255,255,255,0.35); cursor: default; }
+  .psv-tooltip--top-left .psv-tooltip-arrow, .psv-tooltip--top-center .psv-tooltip-arrow, .psv-tooltip--top-right .psv-tooltip-arrow { border-top-color: #000; }
+  .psv-tooltip--bottom-left .psv-tooltip-arrow, .psv-tooltip--bottom-center .psv-tooltip-arrow, .psv-tooltip--bottom-right .psv-tooltip-arrow { border-bottom-color: #000; }
+
+  /* map/legend inset, same as the reference: caption strip on top, map below, 80% opacity at rest.
+     Offset left of the 320px staging panel. The <svg> viewBox is the 1200x800 Illustrator artboard;
+     the hover zones come from map.ai's layers 01-09 (tools/ai_zones.py → map/zones.json). */
+  #map { position: fixed; right: 332px; top: 12px; width: 240px; z-index: 10; overflow: hidden; background: #000; border: 1px solid rgba(255,255,255,0.35); border-radius: 6px; opacity: 0.8; transition: opacity 0.2s; }
+  #map:hover { opacity: 1; }
+  #map-caption { padding: 6px 8px 5px; color: #fff; font: 700 8pt 'Formular', system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #map-view { position: relative; height: 160px; }
+  #map-svg { display: block; width: 100%; height: 100%; }
+  #map-svg .zone { fill: #ffc200; fill-opacity: 0; cursor: pointer; transition: fill-opacity 0.15s; }
+  #map-svg .zone:hover { fill-opacity: 0.6; }
+  #map-svg .zone.missing { cursor: not-allowed; }
+  #map-svg .here { fill: #cf3335; fill-opacity: 0.75; pointer-events: none; }
+  #map-nav { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 7px; border-top: 1px solid rgba(255,255,255,0.2); font: 700 7pt 'Formular', system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; }
+  #map-nav a { color: #fff; text-decoration: none; transition: color 0.15s; }
+  #map-nav a:hover, #map-nav a:focus-visible { color: #ffc200; }
+  #map-nav .count { color: rgba(255,255,255,0.55); font-weight: 400; font-variant-numeric: tabular-nums; }
+  #map-label { position: absolute; left: 6px; right: 6px; bottom: 6px; width: fit-content; max-width: calc(100% - 12px); box-sizing: border-box; padding: 3px 6px; background: #000; border-radius: 2px; color: #fff; font: 700 7pt 'Formular', system-ui, sans-serif; letter-spacing: 0.06em; line-height: 1.3; text-transform: uppercase; pointer-events: none; opacity: 0; transition: opacity 0.15s; }
+  #map-label.right { left: auto; margin-left: auto; text-align: right; }
+  #map-label.show { opacity: 1; }
+  #map-label .dir { color: rgba(255,255,255,0.55); font-weight: 400; }
+
+</style>
+</head>
+<body>
+<div id="viewer"></div>
+<div id="map"><div id="map-caption"></div><div id="map-view"><svg id="map-svg" viewBox="0 0 1200 800"></svg><div id="map-label"></div></div><nav id="map-nav" aria-label="Scenes"></nav></div>
+<aside id="panel">
+  <header>
+    <h1>Staging · CES 2027 360</h1>
+    <select id="scene"></select>
+    <div class="row"><button id="set-start" title="Saves the current view as this scene's opening view (scenes.csv)">Set opening view</button></div>
+    <p class="hint">Click an item, then click in the panorama: it's saved straight into the CSV. <b>Esc</b> cancels. Edit text in the CSVs; this page reloads them on its own.</p>
+    <div class="msg" id="msg"></div>
+  </header>
+  <h2>Navigation arrows · links.csv</h2>
+  <div style="padding: 0 12px"><div class="row" style="margin-top:0"><select id="arrow-target"></select><button id="add-arrow">+ Arrow</button></div></div>
+  <ul class="items" id="arrows"></ul>
+  <h2>Hotspots · hotspots.csv</h2>
+  <ul class="items" id="list"></ul>
+</aside>
+<div id="hovercard" role="dialog"></div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+  "@photo-sphere-viewer/core": "https://cdn.jsdelivr.net/npm/@photo-sphere-viewer/core@5.15.1/index.module.js",
+  "@photo-sphere-viewer/markers-plugin": "https://cdn.jsdelivr.net/npm/@photo-sphere-viewer/markers-plugin@5.15.1/index.module.js"
+} }
+</script>
+<script type="module">
+import { Viewer } from '@photo-sphere-viewer/core';
+import { MarkersPlugin } from '@photo-sphere-viewer/markers-plugin';
+
+// ---------- CSV (RFC 4180: quoted fields may hold commas, quotes and line breaks) ----------
+function parseCSV(text) {
+  text = text.replace(/^﻿/, '');
+  const rows = []; let row = [], field = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { field += '"'; i++; } else q = false; }
+      else field += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') { row.push(field); field = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(field); rows.push(row); row = []; field = '';
+    } else field += c;
+  }
+  if (field || row.length) { row.push(field); rows.push(row); }
+  const [head = [], ...body] = rows.filter(r => r.some(v => v.trim() !== ''));
+  return body.map(r => Object.fromEntries(head.map((h, i) => [h.trim(), (r[i] ?? '').trim()])));
+}
+const load = async f => { const r = await fetch(`../${f}`, { cache: 'no-store' }); return r.ok ? r.text() : ''; };
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const num = v => v !== '' && v != null && !isNaN(+v);
+async function api(path, body) {
+  const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({ ok: false, error: `HTTP ${r.status} (is tools/stage_server.py running?)` }));
+  if (!j.ok) throw new Error(j.error);
+  await poll();            // pick up the file we just wrote
+  return j.row;
+}
+
+let scenes = [], hotspots = [], links = [], zones = [];
+let sceneId = new URLSearchParams(location.search).get('scene');
+let raw = {};
+// what the next click in the panorama does: {kind:'hotspot', id} | {kind:'arrow-add', target} | {kind:'arrow-move', id}
+let armed = null;
+
+const tourScenes = () => scenes.filter(s => s.id !== '_placeholder');
+const sceneName = id => { const s = scenes.find(x => x.id === id); return s ? (s.name || s.id) : id; };
+const hasCapture = s => s && !/_placeholder/.test(s.panorama);
+const ctasOf = h => [1, 2, 3].map(n => ({ label: h[`cta${n}_label`], type: h[`cta${n}_type`], url: h[`cta${n}_url`] })).filter(c => c.label);
+const placed = h => h.scene === sceneId && num(h.yaw) && num(h.pitch);
+// hover card header: one of these five. `hover_label` in hotspots.csv overrides; otherwise it comes
+// from the primary (first) CTA: video → VIDEO, pdf → WHITE PAPER, an aptiv.com/…/insights/article/
+// page → ARTICLE, any other link → APTIV.COM.
+const KINDS = ['APTIV.COM', 'ARTICLE', 'VIDEO', 'INFOGRAPHIC', 'WHITE PAPER'];
+const kindOf = h => {
+  const o = (h.hover_label || '').trim().toUpperCase();
+  if (KINDS.includes(o)) return o;
+  const c = ctasOf(h)[0] || {}, t = (c.type || '').toLowerCase();
+  if (t === 'video') return 'VIDEO';
+  if (t === 'pdf' || t.includes('white')) return 'WHITE PAPER';
+  if (t === 'infographic') return 'INFOGRAPHIC';
+  if (t === 'article' || /\/insights\/article\//.test(c.url || '')) return 'ARTICLE';
+  return 'APTIV.COM';
+};
+const ctaIcon = c => (c.type || '').toLowerCase() === 'video' ? '▶' : (c.type || '').toLowerCase() === 'pdf' ? '↓' : '→';
+// type label · thumbnail · headline · the full copy (never cut) · every CTA as its own footer row
+const cardFor = h => `<span class="tt-kind">${esc(kindOf(h))}</span>` +
+  (h.thumbnail ? `<img src="../${esc(h.thumbnail)}" alt="">` : '') +
+  `<h1>${esc(h.headline)}</h1>${h.copy ? `<p>${esc(h.copy)}</p>` : ''}` +
+  (ctasOf(h).length ? `<div class="ctas">${ctasOf(h).map(c => c.url
+    ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.label)}<span aria-hidden="true" style="all:unset">${ctaIcon(c)}</span></a>`
+    : `<span title="${esc(c.type || 'link')} not supplied yet">${esc(c.label)}<i style="font-style:normal">TBD</i></span>`).join('')}</div>` : '');
+const arrowSvg = '<svg viewBox="0 0 100 100" width="27" height="27"><circle cx="50" cy="50" r="44" fill="#ffffff"/><path d="M28 58 L50 36 L72 58" fill="none" stroke="#111111" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+// ---------- viewer ----------
+const viewer = new Viewer({ container: 'viewer', panorama: null, defaultZoomLvl: 30, navbar: ['zoom', 'move', 'fullscreen'],
+  plugins: [[MarkersPlugin, {}]] });
+const markers = viewer.getPlugin(MarkersPlugin);
+
+function refreshMarkers() {
+  const hs = hotspots.filter(placed).map(h => ({
+    id: `hs-${h.id}`, position: { yaw: `${h.yaw}deg`, pitch: `${h.pitch}deg` },
+    html: '<div class="hs-dot"></div>', size: { width: 28, height: 28 },
+    data: { hotspot: h.id },
+  }));
+  const ar = links.filter(l => l.scene === sceneId && num(l.yaw) && num(l.pitch)).map(l => ({
+    id: l.id, position: { yaw: `${l.yaw}deg`, pitch: `${l.pitch}deg` },
+    html: arrowSvg, size: { width: 27, height: 27 }, className: 'tour-arrow',
+    tooltip: { content: `<h2>Go to</h2><h1>${esc(sceneName(l.target))}</h1>` }, data: { link: l.id, target: l.target },
+  }));
+  markers.setMarkers([...hs, ...ar]);
+}
+
+function renderLists() {
+  // hotspots: this scene's first, then unassigned, then the rest (dimmed)
+  const rank = h => h.scene === sceneId ? 0 : !h.scene ? 1 : 2;
+  const meta = h => {
+    if (placed(h)) return `<span class="ok">placed · ${h.yaw}° / ${h.pitch}°</span>`;
+    if (h.scene === sceneId) return '<span class="warn">not placed yet</span>';
+    if (h.scene) return `scene ${esc(sceneName(h.scene))}`;
+    return '<span class="warn">no scene</span>';
+  };
+  document.getElementById('list').innerHTML = [...hotspots].sort((a, b) => rank(a) - rank(b) || a.id - b.id).map(h =>
+    `<li data-id="${esc(h.id)}" class="${armed?.kind === 'hotspot' && armed.id === h.id ? 'armed' : ''} ${rank(h) === 2 ? 'other' : ''}">` +
+    `<span class="id">${esc(h.id)}</span><span class="hl">${esc(h.headline)}</span><span></span>` +
+    `<span class="meta">${meta(h)}${h.status && h.status !== 'ready' ? ` · ${esc(h.status)}` : ''}</span></li>`).join('');
+
+  const mine = links.filter(l => l.scene === sceneId);
+  document.getElementById('arrows').innerHTML = mine.length ? mine.map(l =>
+    `<li data-link="${esc(l.id)}" class="${armed?.kind === 'arrow-move' && armed.id === l.id ? 'armed' : ''}">` +
+    `<span class="id">→</span><span class="hl">${esc(sceneName(l.target))}</span><button class="del" data-del="${esc(l.id)}" title="Delete this arrow">✕</button>` +
+    `<span class="meta">${l.yaw}° / ${l.pitch}° · click to move</span></li>`).join('')
+    : '<li class="empty">No arrows in this scene yet.</li>';
+  document.getElementById('add-arrow').classList.toggle('on', armed?.kind === 'arrow-add');
+}
+
+function arm(a, message) {
+  armed = a;
+  document.getElementById('viewer').classList.toggle('placing', !!a);
+  say(a ? message : '');
+  renderLists();
+}
+
+// ---------- map: zones from map.ai, "you are here" star, hover turns toward the arrow that leads there ----------
+const mapSvg = document.getElementById('map-svg');
+const mapLabel = document.getElementById('map-label');
+const EASE = (() => {   // After Effects 70/70 easy ease = cubic-bezier(0.7, 0, 0.3, 1), as in the reference
+  const b = (t, a, c) => 3 * a * t * (1 - t) ** 2 + 3 * c * t * t * (1 - t) + t ** 3;
+  return x => { let lo = 0, hi = 1, t = x; for (let i = 0; i < 30; i++) { t = (lo + hi) / 2; if (b(t, 0.7, 0.3) < x) lo = t; else hi = t; } return b(t, 0, 1); };
+})();
+const ARROW_VIEW_LIFT = 8;   // aim slightly above an arrow so it isn't hidden under UI
+function renderMap() {
+  mapSvg.innerHTML = '<image href="../map/map_legend.webp" width="1200" height="800"/>' + zones.map(z => {
+    const s = scenes.find(x => x.id === z.id);
+    return `<path class="zone${hasCapture(s) ? '' : ' missing'}" data-zone="${z.id}" d="${z.d}"/>`;
+  }).join('');
+  const here = mapSvg.querySelector(`.zone[data-zone="${CSS.escape(sceneId)}"]`)?.getBBox();
+  if (here) {
+    const cx = here.x + here.width / 2, cy = here.y + here.height / 2;
+    const pts = Array.from({ length: 10 }, (_, i) => { const r = i % 2 ? 19 : 48, a = Math.PI / 5 * i - Math.PI / 2; return `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`; }).join(' ');
+    mapSvg.insertAdjacentHTML('beforeend', `<polygon class="here" points="${pts}"/>`);
+  }
+}
+const arrowTo = zoneId => links.find(l => l.scene === sceneId && l.target === zoneId);
+mapSvg.addEventListener('mouseover', e => {
+  const g = e.target.closest('.zone'); if (!g) return;
+  const id = g.dataset.zone, s = scenes.find(x => x.id === id);
+  mapLabel.classList.remove('right');
+  mapLabel.innerHTML = esc(sceneName(id)) + (hasCapture(s) ? '' : ' <span class="dir">· no capture</span>');
+  mapLabel.classList.add('show');
+  const a = arrowTo(id);
+  if (id === sceneId) {
+    const cur = scenes.find(x => x.id === sceneId);
+    viewer.animate({ yaw: `${+cur.start_yaw || 0}deg`, pitch: `${+cur.start_pitch || 0}deg`, speed: 1000, easing: EASE });
+  } else if (a) {
+    viewer.animate({ yaw: `${a.yaw}deg`, pitch: `${+a.pitch + ARROW_VIEW_LIFT}deg`, speed: 1000, easing: EASE });
+    document.getElementById(`psv-marker-${a.id}`)?.classList.add('tour-arrow--focus');
+  }
+});
+mapSvg.addEventListener('mouseout', e => {
+  if (!e.target.closest('.zone')) return;
+  mapLabel.classList.remove('show');
+  document.querySelectorAll('.tour-arrow--focus').forEach(el => el.classList.remove('tour-arrow--focus'));
+});
+mapSvg.addEventListener('click', e => {
+  const g = e.target.closest('.zone'); if (!g) return;
+  if (hasCapture(scenes.find(x => x.id === g.dataset.zone)) || e.altKey) setScene(g.dataset.zone);
+  else say(`${sceneName(g.dataset.zone)} has no capture yet (⌥-click to open its placeholder)`);
+});
+
+// Prev/Next: walking order = scenes.csv row order. Loops.
+function renderMapNav() {
+  const tour = tourScenes();
+  const i = tour.findIndex(s => s.id === sceneId);
+  const nav = document.getElementById('map-nav');
+  if (i < 0 || tour.length < 2) { nav.innerHTML = ''; return; }
+  const link = (cls, dir, s) => `<a class="${cls}" href="?scene=${encodeURIComponent(s.id)}" data-scene="${esc(s.id)}" ` +
+    `data-dir="${dir}" aria-label="${dir}: ${esc(s.name || s.id)}">${cls === 'prev' ? '‹ Prev' : 'Next ›'}</a>`;
+  nav.innerHTML = link('prev', 'Prev', tour[(i - 1 + tour.length) % tour.length]) +
+    `<span class="count">${i + 1} / ${tour.length}</span>` + link('next', 'Next', tour[(i + 1) % tour.length]);
+}
+const nav = document.getElementById('map-nav');
+nav.addEventListener('mouseover', e => {
+  const a = e.target.closest('a[data-scene]'); if (!a) return;
+  mapLabel.innerHTML = `<span class="dir">${a.dataset.dir} ·</span> ${esc(sceneName(a.dataset.scene))}`;
+  mapLabel.classList.toggle('right', a.classList.contains('next')); mapLabel.classList.add('show');
+});
+nav.addEventListener('mouseout', e => { if (e.target.closest('a[data-scene]')) mapLabel.classList.remove('show'); });
+nav.addEventListener('click', e => { const a = e.target.closest('a[data-scene]'); if (!a) return; e.preventDefault(); mapLabel.classList.remove('show'); setScene(a.dataset.scene); });
+
+// ---------- scenes ----------
+async function setScene(id) {
+  const s = scenes.find(x => x.id === id) || tourScenes()[0] || scenes[0];
+  if (!s) return;
+  sceneId = s.id;
+  history.replaceState(null, '', `?scene=${encodeURIComponent(sceneId)}${location.search.match(/[?&]hover=[^&]*/)?.[0].replace('?', '&') || ''}`);
+  document.getElementById('scene').value = sceneId;
+  document.getElementById('map-caption').textContent = sceneName(sceneId);
+  document.getElementById('arrow-target').innerHTML = tourScenes().filter(x => x.id !== sceneId)
+    .map(x => `<option value="${esc(x.id)}">${esc(sceneName(x.id))}${hasCapture(x) ? '' : ' (no capture)'}</option>`).join('');
+  arm(null); closeCard();
+  renderMapNav(); renderMap();
+  // progressive load like the reference: 2048px preview first, then the full 6144px panorama
+  const position = { yaw: `${+s.start_yaw || 0}deg`, pitch: `${+s.start_pitch || 0}deg` };
+  await viewer.setPanorama(`../${s.preview || s.panorama}`, { position, transition: false });
+  const full = s.preview ? viewer.setPanorama(`../${s.panorama}`, { transition: false, showLoader: false }) : null;
+  refreshMarkers(); renderLists();
+  // ?hover=<hotspot id> pins that hotspot's card open and turns to it (for design review)
+  const pin = new URLSearchParams(location.search).get('hover');
+  const ph = pin && hotspots.find(x => x.id === pin && placed(x));
+  if (ph) { viewer.rotate({ yaw: `${ph.yaw}deg`, pitch: `${+ph.pitch + 14}deg` }); openCard(ph.id, true); }
+}
+
+// reload the CSVs every 2 s; rebuild only what changed
+async function poll(first = false) {
+  try {
+    const [sc, hs, ln] = await Promise.all([load('scenes.csv'), load('hotspots.csv'), load('links.csv')]);
+    if (sc === raw.sc && hs === raw.hs && ln === raw.ln) return;
+    const sceneChanged = sc !== raw.sc;
+    raw = { sc, hs, ln };
+    scenes = parseCSV(sc); hotspots = parseCSV(hs); links = parseCSV(ln);
+    document.getElementById('scene').innerHTML = scenes.map(s =>
+      `<option value="${esc(s.id)}">${esc(sceneName(s.id))}${s.id !== '_placeholder' && !hasCapture(s) ? ' (no capture)' : ''}</option>`).join('');
+    if (first) await setScene(sceneId);
+    else {
+      if (sceneChanged) { document.getElementById('scene').value = sceneId; renderMap(); }
+      refreshMarkers(); renderLists();
+      if (hcId) { const id = hcId, pinned = hcPinned; hcId = null; openCard(id, pinned); }   // CSV edited: refresh the open card
+    }
+  } catch (e) { say(`CSV error: ${e.message}`, true); console.error(e); }
+}
+let msgTimer;
+function say(t, err = false) {
+  const m = document.getElementById('msg'); m.textContent = t; m.classList.toggle('err', err);
+  clearTimeout(msgTimer); if (t && !armed) msgTimer = setTimeout(() => (m.textContent = ''), 5000);
+}
+
+// ---------- placing ----------
+document.getElementById('list').addEventListener('click', e => {
+  const li = e.target.closest('li[data-id]'); if (!li) return;
+  const h = hotspots.find(x => x.id === li.dataset.id);
+  if (placed(h)) viewer.animate({ yaw: `${h.yaw}deg`, pitch: `${h.pitch}deg`, speed: 800 });
+  if (armed?.kind === 'hotspot' && armed.id === h.id) return arm(null);
+  const moving = h.scene && h.scene !== sceneId ? ` (moves it from scene ${h.scene} to ${sceneId})` : '';
+  arm({ kind: 'hotspot', id: h.id }, `Click where “${h.headline}” goes${moving}`);
+});
+document.getElementById('add-arrow').addEventListener('click', () => {
+  const target = document.getElementById('arrow-target').value; if (!target) return;
+  if (armed?.kind === 'arrow-add') return arm(null);
+  arm({ kind: 'arrow-add', target }, `Click where the arrow to ${sceneName(target)} goes`);
+});
+document.getElementById('arrows').addEventListener('click', async e => {
+  const del = e.target.closest('[data-del]');
+  if (del) {
+    e.stopPropagation();
+    try { await api('/api/link', { op: 'delete', id: del.dataset.del }); say('Arrow deleted'); } catch (err) { say(err.message, true); }
+    return;
+  }
+  const li = e.target.closest('li[data-link]'); if (!li) return;
+  const l = links.find(x => x.id === li.dataset.link);
+  viewer.animate({ yaw: `${l.yaw}deg`, pitch: `${l.pitch}deg`, speed: 800 });
+  if (armed?.kind === 'arrow-move' && armed.id === l.id) return arm(null);
+  arm({ kind: 'arrow-move', id: l.id }, `Click the new spot for the arrow to ${sceneName(l.target)}`);
+});
+document.getElementById('scene').addEventListener('change', e => setScene(e.target.value));
+document.getElementById('set-start').addEventListener('click', async () => {
+  const p = viewer.getPosition(), d = r => (r * 180 / Math.PI).toFixed(1);
+  try { await api('/api/start', { scene: sceneId, yaw: d(p.yaw), pitch: d(p.pitch) }); say(`Opening view of ${sceneName(sceneId)} saved`); }
+  catch (err) { say(err.message, true); }
+});
+
+viewer.addEventListener('click', async ({ data }) => {
+  if (data.rightclick) return;
+  const d = r => (r * 180 / Math.PI).toFixed(1);
+  const yaw = d(data.yaw), pitch = d(data.pitch);
+  console.log(`scene ${sceneId} · yaw ${yaw} · pitch ${pitch}`);
+  if (!armed) return;
+  const a = armed; arm(null);
+  try {
+    if (a.kind === 'hotspot') { await api('/api/hotspot', { id: a.id, scene: sceneId, yaw, pitch }); say(`Hotspot ${a.id} saved at ${yaw}° / ${pitch}°`); }
+    if (a.kind === 'arrow-add') { const r = await api('/api/link', { op: 'add', scene: sceneId, target: a.target, yaw, pitch }); say(`${r.id} → ${sceneName(a.target)} saved`); }
+    if (a.kind === 'arrow-move') { await api('/api/link', { op: 'move', id: a.id, yaw, pitch }); say(`${a.id} moved`); }
+  } catch (err) { say(err.message, true); }
+});
+
+// ---------- hotspot card: opens on hover, stays while the pointer is on the hotspot OR the card,
+// closes 250 ms after it leaves both. Click a hotspot to pin it open (touch screens: tap); click
+// elsewhere or Esc to close. Arrows: click walks to their scene (as in the tour).
+const hc = document.getElementById('hovercard');
+let hcId = null, hcPinned = false, hcTimer;
+function placeCard() {
+  const h = hcId && hotspots.find(x => x.id === hcId);
+  if (!h || !placed(h)) return closeCard();
+  const rad = d => d * Math.PI / 180, view = viewer.getPosition();
+  // hide when the hotspot is behind the viewer
+  const cos = Math.sin(rad(h.pitch)) * Math.sin(view.pitch) + Math.cos(rad(h.pitch)) * Math.cos(view.pitch) * Math.cos(rad(h.yaw) - view.yaw);
+  if (cos < 0.2) { hc.classList.remove('show'); return; }
+  const pt = viewer.dataHelper.sphericalCoordsToViewerCoords({ yaw: rad(h.yaw), pitch: rad(h.pitch) });
+  const box = document.getElementById('viewer').getBoundingClientRect(), w = hc.offsetWidth, ht = hc.offsetHeight, gap = 22;
+  const x = box.left + pt.x, y = box.top + pt.y;
+  let top = y - gap - ht;                                   // above the hotspot if it fits, else below
+  if (top < box.top + 8) top = Math.min(y + gap, box.bottom - ht - 8);
+  hc.style.left = `${Math.max(box.left + 8, Math.min(x - w / 2, box.right - w - 8))}px`;
+  hc.style.top = `${Math.max(box.top + 8, top)}px`;
+  hc.classList.add('show');
+}
+function openCard(id, pinned = false) {
+  clearTimeout(hcTimer);
+  if (hcId !== id) { const h = hotspots.find(x => x.id === id); if (!h) return; hc.innerHTML = cardFor(h); hcId = id; }
+  hcPinned = hcPinned && hcId === id || pinned;
+  placeCard();
+  hc.querySelector('img')?.addEventListener('load', placeCard, { once: true });
+}
+function closeCard() { clearTimeout(hcTimer); hc.classList.remove('show'); hcId = null; hcPinned = false; }
+const closeSoon = () => { clearTimeout(hcTimer); if (!hcPinned) hcTimer = setTimeout(closeCard, 250); };
+markers.addEventListener('enter-marker', ({ marker }) => { if (marker.data?.hotspot && !armed) openCard(marker.data.hotspot); });
+markers.addEventListener('leave-marker', ({ marker }) => { if (marker.data?.hotspot) closeSoon(); });
+hc.addEventListener('mouseenter', () => clearTimeout(hcTimer));
+hc.addEventListener('mouseleave', closeSoon);
+viewer.addEventListener('position-updated', () => hcId && placeCard());
+viewer.addEventListener('zoom-updated', () => hcId && placeCard());
+window.addEventListener('resize', () => hcId && placeCard());
+markers.addEventListener('select-marker', ({ marker }) => {
+  if (armed) return;                       // placing: a click on a marker shouldn't navigate
+  if (marker.data?.target) { closeCard(); return setScene(marker.data.target); }
+  if (marker.data?.hotspot) { lastMarkerClick = Date.now(); openCard(marker.data.hotspot, true); }
+});
+let lastMarkerClick = 0;
+viewer.addEventListener('click', () => { if (hcPinned && Date.now() - lastMarkerClick > 100) closeCard(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeCard(); arm(null); } });
+
+zones = (await (await fetch('../map/zones.json', { cache: 'no-store' })).json()).zones;
+await poll(true);
+setInterval(poll, 2000);
+</script>
+</body>
+</html>

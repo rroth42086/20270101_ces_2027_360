@@ -1,0 +1,8 @@
+.DS_Store
+# large source panoramas live outside git; only web-sized scene photos are committed
+_source/
+*.insv
+*.dng
+# stitched source JPGs (rebuild webps with tools/make_panos.py) and superseded early conversions
+capture_*.jpg
+panoramas/
