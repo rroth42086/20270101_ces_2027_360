@@ -182,7 +182,7 @@ const cardFor = h => `<span class="tt-kind">${esc(kindOf(h))}</span>` +
     : `<span title="${esc(c.type || 'link')} not supplied yet">${esc(c.label)}<i style="font-style:normal">TBD</i></span>`).join('')}</div>` : '');
 const arrowSvg = '<svg viewBox="0 0 100 100" width="27" height="27"><circle cx="50" cy="50" r="44" fill="#ffffff"/><path d="M28 58 L50 36 L72 58" fill="none" stroke="#111111" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
-const viewer = new Viewer({ container: 'viewer', panorama: null, defaultZoomLvl: 30, navbar: false,
+const viewer = new Viewer({ container: 'viewer', panorama: null, defaultZoomLvl: 0, navbar: false,
   plugins: [[MarkersPlugin, {}]] });
 const markers = viewer.getPlugin(MarkersPlugin);
 
@@ -306,7 +306,7 @@ async function setScene(id) {
   arm(null); closeCard();
   renderMapNav(); renderMap();
   const position = { yaw: `${+s.start_yaw || 0}deg`, pitch: `${+s.start_pitch || 0}deg` };
-  await viewer.setPanorama(`../${s.preview || s.panorama}`, { position, transition: false });
+  await viewer.setPanorama(`../${s.preview || s.panorama}`, { position, zoom: 0, transition: false });
   const full = s.preview ? viewer.setPanorama(`../${s.panorama}`, { transition: false, showLoader: false }) : null;
   refreshMarkers(); renderLists();
   const pin = new URLSearchParams(location.search).get('hover');
