@@ -3,20 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex, nofollow"><!-- draft review build: keep out of search engines -->
-<title>CES 2027 360 · STAGING</title>
-<!-- Same libraries as the reference tour (20261215_360_clean), pinned to exact versions:
-     @5 currently resolves to 5.15.1; three stays on 0.169.0 like the reference.
-     Development page: needs tools/stage_server.py (it saves placements into the CSVs). -->
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@photo-sphere-viewer/core@5.15.1/index.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@photo-sphere-viewer/markers-plugin@5.15.1/index.css">
+<meta name="robots" content="noindex, nofollow"><title>CES 2027 360 · STAGING</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@photo-sphere-viewer/core@5/index.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@photo-sphere-viewer/markers-plugin@5/index.css">
 <style>
   html, body { margin: 0; height: 100%; background: #000; font-family: 'Formular', system-ui, sans-serif; color: #fff; }
   body { display: flex; }
   #viewer { flex: 1; height: 100%; isolation: isolate; }
   #viewer.placing, #viewer.placing .psv-canvas-container { cursor: crosshair; }
 
-  /* staging panel: not part of the tour, development only */
   #panel { width: 320px; height: 100%; overflow-y: auto; background: #111; border-left: 1px solid #333; font-size: 10pt; box-sizing: border-box; }
   #panel header { position: sticky; top: 0; background: #111; padding: 10px 12px; border-bottom: 1px solid #333; z-index: 1; }
   #panel h1, #panel h2 { margin: 0 0 6px; font: 700 8pt 'Formular', system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: #ffc200; }
@@ -44,9 +39,7 @@
   ul.items .del { padding: 0 6px; line-height: 1.4; }
   ul.items .empty { cursor: default; color: rgba(255,255,255,0.4); display: block; }
 
-  /* hotspot marker: placeholder dot until icons are designed */
   .hs-dot { width: 28px; height: 28px; border-radius: 50%; background: #f84018; border: 2px solid #fff; box-sizing: border-box; box-shadow: 0 0 0 2px rgba(0,0,0,0.35); cursor: pointer; }
-  /* navigation arrows: same marker as the reference tour; pulse when the map zone they lead to is hovered */
   .psv-marker.tour-arrow { cursor: pointer; }
   .psv-marker.tour-arrow--focus svg { animation: arrow-pulse 0.9s ease-in-out infinite; transform-origin: center; }
   @keyframes arrow-pulse {
@@ -54,15 +47,11 @@
     50% { transform: scale(1.3); filter: drop-shadow(0 0 6px rgba(255, 194, 0, 0.95)); }
   }
 
-  /* tooltip + card styling follows the reference tour */
-  /* PSV tooltips are now only used by the navigation arrows */
   .psv-tooltip { background: #000; border-radius: 2px; box-shadow: none; width: max-content; max-width: 300px; }
   .psv-tooltip .psv-tooltip-content { padding: 0.7em; color: #fff; text-shadow: none; }
   .psv-tooltip-content h1 { margin: 0; font: 400 12pt 'Formular', system-ui, sans-serif; }
   .psv-tooltip-content h2 { margin: 0 0 0.4em; font: 700 8pt 'Formular', system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255,255,255,0.55); }
 
-  /* hotspot hover card: reference layout (type label, full-bleed thumbnail, title, full body) + CTA footer.
-     Its own element (not a PSV tooltip) so the pointer can move into it and click its links. */
   #hovercard { position: fixed; z-index: 15; width: 320px; box-sizing: border-box; padding: 0.8em; background: #000; border-radius: 2px; color: #fff;
     opacity: 0; visibility: hidden; transition: opacity 0.15s, visibility 0s 0.15s; }
   #hovercard.show { opacity: 1; visibility: visible; transition: opacity 0.15s; }
@@ -80,9 +69,6 @@
   .psv-tooltip--top-left .psv-tooltip-arrow, .psv-tooltip--top-center .psv-tooltip-arrow, .psv-tooltip--top-right .psv-tooltip-arrow { border-top-color: #000; }
   .psv-tooltip--bottom-left .psv-tooltip-arrow, .psv-tooltip--bottom-center .psv-tooltip-arrow, .psv-tooltip--bottom-right .psv-tooltip-arrow { border-bottom-color: #000; }
 
-  /* map/legend inset, same as the reference: caption strip on top, map below, 80% opacity at rest.
-     Offset left of the 320px staging panel. The <svg> viewBox is the 1200x800 Illustrator artboard;
-     the hover zones come from map.ai's layers 01-09 (tools/ai_zones.py → map/zones.json). */
   #map { position: fixed; right: 332px; top: 12px; width: 240px; z-index: 10; overflow: hidden; background: #000; border: 1px solid rgba(255,255,255,0.35); border-radius: 6px; opacity: 0.8; transition: opacity 0.2s; }
   #map:hover { opacity: 1; }
   #map-caption { padding: 6px 8px 5px; color: #fff; font: 700 8pt 'Formular', system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -124,16 +110,15 @@
 
 <script type="importmap">
 { "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
-  "@photo-sphere-viewer/core": "https://cdn.jsdelivr.net/npm/@photo-sphere-viewer/core@5.15.1/index.module.js",
-  "@photo-sphere-viewer/markers-plugin": "https://cdn.jsdelivr.net/npm/@photo-sphere-viewer/markers-plugin@5.15.1/index.module.js"
+  "three": "https://cdn.jsdelivr.net/npm/three@0.169/build/three.module.js",
+  "@photo-sphere-viewer/core": "https://cdn.jsdelivr.net/npm/@photo-sphere-viewer/core@5/index.module.js",
+  "@photo-sphere-viewer/markers-plugin": "https://cdn.jsdelivr.net/npm/@photo-sphere-viewer/markers-plugin@5/index.module.js"
 } }
 </script>
 <script type="module">
 import { Viewer } from '@photo-sphere-viewer/core';
 import { MarkersPlugin } from '@photo-sphere-viewer/markers-plugin';
 
-// ---------- CSV (RFC 4180: quoted fields may hold commas, quotes and line breaks) ----------
 function parseCSV(text) {
   text = text.replace(/^﻿/, '');
   const rows = []; let row = [], field = '', q = false;
@@ -160,14 +145,13 @@ async function api(path, body) {
   const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({ ok: false, error: `HTTP ${r.status} (is tools/stage_server.py running?)` }));
   if (!j.ok) throw new Error(j.error);
-  await poll();            // pick up the file we just wrote
+  await poll();
   return j.row;
 }
 
 let scenes = [], hotspots = [], links = [], zones = [];
 let sceneId = new URLSearchParams(location.search).get('scene');
 let raw = {};
-// what the next click in the panorama does: {kind:'hotspot', id} | {kind:'arrow-add', target} | {kind:'arrow-move', id}
 let armed = null;
 
 const tourScenes = () => scenes.filter(s => s.id !== '_placeholder');
@@ -175,9 +159,6 @@ const sceneName = id => { const s = scenes.find(x => x.id === id); return s ? (s
 const hasCapture = s => s && !/_placeholder/.test(s.panorama);
 const ctasOf = h => [1, 2, 3].map(n => ({ label: h[`cta${n}_label`], type: h[`cta${n}_type`], url: h[`cta${n}_url`] })).filter(c => c.label);
 const placed = h => h.scene === sceneId && num(h.yaw) && num(h.pitch);
-// hover card header: one of these five. `hover_label` in hotspots.csv overrides; otherwise it comes
-// from the primary (first) CTA: video → VIDEO, pdf → WHITE PAPER, an aptiv.com/…/insights/article/
-// page → ARTICLE, any other link → APTIV.COM.
 const KINDS = ['APTIV.COM', 'ARTICLE', 'VIDEO', 'INFOGRAPHIC', 'WHITE PAPER'];
 const kindOf = h => {
   const o = (h.hover_label || '').trim().toUpperCase();
@@ -190,7 +171,6 @@ const kindOf = h => {
   return 'APTIV.COM';
 };
 const ctaIcon = c => (c.type || '').toLowerCase() === 'video' ? '▶' : (c.type || '').toLowerCase() === 'pdf' ? '↓' : '→';
-// type label · thumbnail · headline · the full copy (never cut) · every CTA as its own footer row
 const cardFor = h => `<span class="tt-kind">${esc(kindOf(h))}</span>` +
   (h.thumbnail ? `<img src="../${esc(h.thumbnail)}" alt="">` : '') +
   `<h1>${esc(h.headline)}</h1>${h.copy ? `<p>${esc(h.copy)}</p>` : ''}` +
@@ -199,7 +179,6 @@ const cardFor = h => `<span class="tt-kind">${esc(kindOf(h))}</span>` +
     : `<span title="${esc(c.type || 'link')} not supplied yet">${esc(c.label)}<i style="font-style:normal">TBD</i></span>`).join('')}</div>` : '');
 const arrowSvg = '<svg viewBox="0 0 100 100" width="27" height="27"><circle cx="50" cy="50" r="44" fill="#ffffff"/><path d="M28 58 L50 36 L72 58" fill="none" stroke="#111111" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
-// ---------- viewer ----------
 const viewer = new Viewer({ container: 'viewer', panorama: null, defaultZoomLvl: 30, navbar: ['zoom', 'move', 'fullscreen'],
   plugins: [[MarkersPlugin, {}]] });
 const markers = viewer.getPlugin(MarkersPlugin);
@@ -219,7 +198,6 @@ function refreshMarkers() {
 }
 
 function renderLists() {
-  // hotspots: this scene's first, then unassigned, then the rest (dimmed)
   const rank = h => h.scene === sceneId ? 0 : !h.scene ? 1 : 2;
   const meta = h => {
     if (placed(h)) return `<span class="ok">placed · ${h.yaw}° / ${h.pitch}°</span>`;
@@ -248,14 +226,13 @@ function arm(a, message) {
   renderLists();
 }
 
-// ---------- map: zones from map.ai, "you are here" star, hover turns toward the arrow that leads there ----------
 const mapSvg = document.getElementById('map-svg');
 const mapLabel = document.getElementById('map-label');
-const EASE = (() => {   // After Effects 70/70 easy ease = cubic-bezier(0.7, 0, 0.3, 1), as in the reference
+const EASE = (() => {
   const b = (t, a, c) => 3 * a * t * (1 - t) ** 2 + 3 * c * t * t * (1 - t) + t ** 3;
   return x => { let lo = 0, hi = 1, t = x; for (let i = 0; i < 30; i++) { t = (lo + hi) / 2; if (b(t, 0.7, 0.3) < x) lo = t; else hi = t; } return b(t, 0, 1); };
 })();
-const ARROW_VIEW_LIFT = 8;   // aim slightly above an arrow so it isn't hidden under UI
+const ARROW_VIEW_LIFT = 8;
 function renderMap() {
   mapSvg.innerHTML = '<image href="../map/map_legend.webp" width="1200" height="800"/>' + zones.map(z => {
     const s = scenes.find(x => x.id === z.id);
@@ -295,7 +272,6 @@ mapSvg.addEventListener('click', e => {
   else say(`${sceneName(g.dataset.zone)} has no capture yet (⌥-click to open its placeholder)`);
 });
 
-// Prev/Next: walking order = scenes.csv row order. Loops.
 function renderMapNav() {
   const tour = tourScenes();
   const i = tour.findIndex(s => s.id === sceneId);
@@ -315,7 +291,6 @@ nav.addEventListener('mouseover', e => {
 nav.addEventListener('mouseout', e => { if (e.target.closest('a[data-scene]')) mapLabel.classList.remove('show'); });
 nav.addEventListener('click', e => { const a = e.target.closest('a[data-scene]'); if (!a) return; e.preventDefault(); mapLabel.classList.remove('show'); setScene(a.dataset.scene); });
 
-// ---------- scenes ----------
 async function setScene(id) {
   const s = scenes.find(x => x.id === id) || tourScenes()[0] || scenes[0];
   if (!s) return;
@@ -327,18 +302,15 @@ async function setScene(id) {
     .map(x => `<option value="${esc(x.id)}">${esc(sceneName(x.id))}${hasCapture(x) ? '' : ' (no capture)'}</option>`).join('');
   arm(null); closeCard();
   renderMapNav(); renderMap();
-  // progressive load like the reference: 2048px preview first, then the full 6144px panorama
   const position = { yaw: `${+s.start_yaw || 0}deg`, pitch: `${+s.start_pitch || 0}deg` };
   await viewer.setPanorama(`../${s.preview || s.panorama}`, { position, transition: false });
   const full = s.preview ? viewer.setPanorama(`../${s.panorama}`, { transition: false, showLoader: false }) : null;
   refreshMarkers(); renderLists();
-  // ?hover=<hotspot id> pins that hotspot's card open and turns to it (for design review)
   const pin = new URLSearchParams(location.search).get('hover');
   const ph = pin && hotspots.find(x => x.id === pin && placed(x));
   if (ph) { viewer.rotate({ yaw: `${ph.yaw}deg`, pitch: `${+ph.pitch + 14}deg` }); openCard(ph.id, true); }
 }
 
-// reload the CSVs every 2 s; rebuild only what changed
 async function poll(first = false) {
   try {
     const [sc, hs, ln] = await Promise.all([load('scenes.csv'), load('hotspots.csv'), load('links.csv')]);
@@ -352,7 +324,7 @@ async function poll(first = false) {
     else {
       if (sceneChanged) { document.getElementById('scene').value = sceneId; renderMap(); }
       refreshMarkers(); renderLists();
-      if (hcId) { const id = hcId, pinned = hcPinned; hcId = null; openCard(id, pinned); }   // CSV edited: refresh the open card
+      if (hcId) { const id = hcId, pinned = hcPinned; hcId = null; openCard(id, pinned); }
     }
   } catch (e) { say(`CSV error: ${e.message}`, true); console.error(e); }
 }
@@ -362,7 +334,6 @@ function say(t, err = false) {
   clearTimeout(msgTimer); if (t && !armed) msgTimer = setTimeout(() => (m.textContent = ''), 5000);
 }
 
-// ---------- placing ----------
 document.getElementById('list').addEventListener('click', e => {
   const li = e.target.closest('li[data-id]'); if (!li) return;
   const h = hotspots.find(x => x.id === li.dataset.id);
@@ -410,22 +381,18 @@ viewer.addEventListener('click', async ({ data }) => {
   } catch (err) { say(err.message, true); }
 });
 
-// ---------- hotspot card: opens on hover, stays while the pointer is on the hotspot OR the card,
-// closes 250 ms after it leaves both. Click a hotspot to pin it open (touch screens: tap); click
-// elsewhere or Esc to close. Arrows: click walks to their scene (as in the tour).
 const hc = document.getElementById('hovercard');
 let hcId = null, hcPinned = false, hcTimer;
 function placeCard() {
   const h = hcId && hotspots.find(x => x.id === hcId);
   if (!h || !placed(h)) return closeCard();
   const rad = d => d * Math.PI / 180, view = viewer.getPosition();
-  // hide when the hotspot is behind the viewer
   const cos = Math.sin(rad(h.pitch)) * Math.sin(view.pitch) + Math.cos(rad(h.pitch)) * Math.cos(view.pitch) * Math.cos(rad(h.yaw) - view.yaw);
   if (cos < 0.2) { hc.classList.remove('show'); return; }
   const pt = viewer.dataHelper.sphericalCoordsToViewerCoords({ yaw: rad(h.yaw), pitch: rad(h.pitch) });
   const box = document.getElementById('viewer').getBoundingClientRect(), w = hc.offsetWidth, ht = hc.offsetHeight, gap = 22;
   const x = box.left + pt.x, y = box.top + pt.y;
-  let top = y - gap - ht;                                   // above the hotspot if it fits, else below
+  let top = y - gap - ht;
   if (top < box.top + 8) top = Math.min(y + gap, box.bottom - ht - 8);
   hc.style.left = `${Math.max(box.left + 8, Math.min(x - w / 2, box.right - w - 8))}px`;
   hc.style.top = `${Math.max(box.top + 8, top)}px`;
@@ -448,7 +415,7 @@ viewer.addEventListener('position-updated', () => hcId && placeCard());
 viewer.addEventListener('zoom-updated', () => hcId && placeCard());
 window.addEventListener('resize', () => hcId && placeCard());
 markers.addEventListener('select-marker', ({ marker }) => {
-  if (armed) return;                       // placing: a click on a marker shouldn't navigate
+  if (armed) return;
   if (marker.data?.target) { closeCard(); return setScene(marker.data.target); }
   if (marker.data?.hotspot) { lastMarkerClick = Date.now(); openCard(marker.data.hotspot, true); }
 });
