@@ -11,6 +11,8 @@
   body { display: flex; }
   #viewer { flex: 1; height: 100%; isolation: isolate; }
   #viewer.placing, #viewer.placing .psv-canvas-container { cursor: crosshair; }
+  body.review #panel { display: none; }
+  body.review #map { right: 12px; }
 
   #panel { width: 320px; height: 100%; overflow-y: auto; background: #111; border-left: 1px solid #333; font-size: 10pt; box-sizing: border-box; }
   #panel header { position: sticky; top: 0; background: #111; padding: 10px 12px; border-bottom: 1px solid #333; z-index: 1; }
@@ -90,6 +92,7 @@
 </style>
 </head>
 <body>
+<script>if (!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) { document.body.classList.add('review'); document.title = 'CES 2027 360 Tour'; }</script>
 <div id="viewer"></div>
 <div id="map"><div id="map-caption"></div><div id="map-view"><svg id="map-svg" viewBox="0 0 1200 800"></svg><div id="map-label"></div></div><nav id="map-nav" aria-label="Scenes"></nav></div>
 <aside id="panel">
@@ -425,7 +428,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeCard(
 
 zones = (await (await fetch('../map/zones.json', { cache: 'no-store' })).json()).zones;
 await poll(true);
-setInterval(poll, 2000);
+if (!document.body.classList.contains('review')) setInterval(poll, 2000);
 </script>
 </body>
 </html>
