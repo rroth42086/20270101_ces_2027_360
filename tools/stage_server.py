@@ -7,7 +7,8 @@ Serves the project folder like `python3 -m http.server`, plus a small JSON API t
                      {"op": "clear", "id"}                      remove the home placement (scene is kept)
   POST /api/placement {"op": "add", "hotspot", "scene", "yaw", "pitch"}  add a copy of a hotspot (placements.csv)
                      {"op": "move", "id", "yaw", "pitch"} | {"op": "delete", "id"}
-  POST /api/link     {"op": "add", "scene", "target", "yaw", "pitch"}   add a navigation arrow (links.csv)
+  POST /api/link     {"op": "add", "scene", "target", "yaw", "pitch", "type"?}  add a navigation arrow, or
+                     with "type": "vehicle" a get-in-the-vehicle link (links.csv)
                      {"op": "move", "id", "yaw", "pitch"} | {"op": "delete", "id"}
   POST /api/start    {"scene", "yaw", "pitch"}                  set a scene's opening view (scenes.csv)
 
@@ -68,7 +69,7 @@ def edit_rows(name, prefix, b, new_fields):
         rows.append(row)
     else:
         row = next((r for r in rows if r['id'] == b['id']), None)
-        if not row: raise ValueError(f"no {prefix} {b['id']}")
+        if not row: raise ValueError(f"no link or placement {b['id']}")
         if op == 'move': row.update(yaw=deg(b['yaw']), pitch=deg(b['pitch']))
         elif op == 'delete': rows.remove(row)
         else: raise ValueError(f'unknown op {op}')
@@ -77,7 +78,11 @@ def edit_rows(name, prefix, b, new_fields):
 
 
 def api_link(b):
-    return edit_rows('links.csv', 'arrow', b, ('scene', 'target'))
+    if b.get('op') == 'add':
+        b = {**b, 'type': b.get('type') or ''}
+        if b['type'] not in ('', 'vehicle'): raise ValueError(f"unknown link type {b['type']}")
+        return edit_rows('links.csv', 'vehicle' if b['type'] else 'arrow', b, ('scene', 'target', 'type'))
+    return edit_rows('links.csv', 'arrow', b, ())
 
 
 def api_placement(b):

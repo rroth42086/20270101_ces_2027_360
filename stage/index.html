@@ -117,7 +117,7 @@
     <p class="hint" id="brand-info"></p>
   </header>
   <h2>Navigation arrows · links.csv</h2>
-  <div style="padding: 0 12px"><div class="row" style="margin-top:0"><select id="arrow-target"></select><button id="add-arrow">+ Arrow</button></div></div>
+  <div style="padding: 0 12px"><div class="row" style="margin-top:0"><select id="arrow-target"></select><button id="add-arrow">+ Arrow</button><button id="add-vehicle" title="Get-in-the-vehicle link to the chosen scene">+ Vehicle</button></div></div>
   <ul class="items" id="arrows"></ul>
   <h2>Hotspots · hotspots.csv</h2>
   <ul class="items" id="list"></ul>
@@ -201,6 +201,8 @@ const cardFor = h => `<span class="tt-kind">${esc(kindOf(h))}</span>` +
   (ctasOf(h).length ? `<div class="ctas">${ctasOf(h).map(c => c.url
     ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.label)}<span aria-hidden="true" style="all:unset">${ctaIcon(c)}</span></a>`
     : `<span title="${esc(c.type || 'link')} not supplied yet">${esc(c.label)}<i style="font-style:normal">TBD</i></span>`).join('')}</div>` : '');
+const vehicleSvg = '<svg viewBox="0 0 100 100" width="40" height="40"><circle cx="50" cy="50" r="45" fill="#b7d1cf" stroke="#929d96" stroke-width="7"/><circle cx="50" cy="50" r="25" fill="none" stroke="#393942" stroke-width="8"/><circle cx="50" cy="50" r="9" fill="#393942"/><path d="M26 47 L42 50 M74 47 L58 50 M50 58 L50 74" stroke="#393942" stroke-width="8" stroke-linecap="round"/></svg>';
+const isVehicle = l => l.type === 'vehicle';
 const arrowSvg = '<svg viewBox="0 0 100 100" width="27" height="27"><circle cx="50" cy="50" r="44" fill="#ffffff"/><path d="M28 58 L50 36 L72 58" fill="none" stroke="#111111" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 const viewer = new Viewer({ container: 'viewer', panorama: null, defaultZoomLvl: 0, navbar: false,
@@ -215,8 +217,12 @@ function refreshMarkers() {
   }));
   const ar = links.filter(l => l.scene === sceneId && num(l.yaw) && num(l.pitch)).map(l => ({
     id: l.id, position: { yaw: `${l.yaw}deg`, pitch: `${l.pitch}deg` },
-    html: arrowSvg, size: { width: 27, height: 27 }, className: 'tour-arrow',
-    tooltip: { content: `<h2>Go to</h2><h1>${esc(sceneName(l.target))}</h1>` }, data: { link: l.id, target: l.target },
+    ...(isVehicle(l)
+      ? { html: vehicleSvg, size: { width: 40, height: 40 }, className: 'tour-arrow tour-vehicle',
+          tooltip: { content: `<h2>Ride &amp; Drive</h2><h1>${esc(sceneName(l.target))}</h1>` } }
+      : { html: arrowSvg, size: { width: 27, height: 27 }, className: 'tour-arrow',
+          tooltip: { content: `<h2>Go to</h2><h1>${esc(sceneName(l.target))}</h1>` } }),
+    data: { link: l.id, target: l.target },
   }));
   markers.setMarkers([...hs, ...ar]);
 }
@@ -245,10 +251,11 @@ function renderLists() {
   const mine = links.filter(l => l.scene === sceneId);
   document.getElementById('arrows').innerHTML = mine.length ? mine.map(l =>
     `<li data-link="${esc(l.id)}" class="${armed?.kind === 'arrow-move' && armed.id === l.id ? 'armed' : ''}">` +
-    `<span class="id">→</span><span class="hl">${esc(sceneName(l.target))}</span><button class="del" data-del="${esc(l.id)}" title="Delete this arrow">✕</button>` +
+    `<span class="id">${isVehicle(l) ? '🚗' : '→'}</span><span class="hl">${isVehicle(l) ? 'Ride &amp; Drive · ' : ''}${esc(sceneName(l.target))}</span><button class="del" data-del="${esc(l.id)}" title="Delete this arrow">✕</button>` +
     `<span class="meta">${l.yaw}° / ${l.pitch}° · click to move</span></li>`).join('')
     : '<li class="empty">No arrows in this scene yet.</li>';
-  document.getElementById('add-arrow').classList.toggle('on', armed?.kind === 'arrow-add');
+  document.getElementById('add-arrow').classList.toggle('on', armed?.kind === 'arrow-add' && !armed.vehicle);
+  document.getElementById('add-vehicle').classList.toggle('on', armed?.kind === 'arrow-add' && !!armed.vehicle);
 }
 
 function arm(a, message) {
@@ -377,11 +384,13 @@ document.getElementById('list').addEventListener('click', async e => {
   arm({ kind: 'hotspot', id: h.id, key: p?.key ?? null, home },
     p ? `Click the new spot for “${h.headline}”` : home ? `Click where “${h.headline}” goes` : `Click where a copy of “${h.headline}” goes (the original stays where it is)`);
 });
-document.getElementById('add-arrow').addEventListener('click', () => {
+const armLink = vehicle => {
   const target = document.getElementById('arrow-target').value; if (!target) return;
-  if (armed?.kind === 'arrow-add') return arm(null);
-  arm({ kind: 'arrow-add', target }, `Click where the arrow to ${sceneName(target)} goes`);
-});
+  if (armed?.kind === 'arrow-add' && !!armed.vehicle === vehicle) return arm(null);
+  arm({ kind: 'arrow-add', target, vehicle }, vehicle ? `Click where the Ride & Drive icon for ${sceneName(target)} goes` : `Click where the arrow to ${sceneName(target)} goes`);
+};
+document.getElementById('add-arrow').addEventListener('click', () => armLink(false));
+document.getElementById('add-vehicle').addEventListener('click', () => armLink(true));
 document.getElementById('arrows').addEventListener('click', async e => {
   const del = e.target.closest('[data-del]');
   if (del) {
@@ -417,7 +426,7 @@ viewer.addEventListener('click', async ({ data }) => {
       else await api('/api/placement', { op: 'add', hotspot: a.id, scene: sceneId, yaw, pitch });
       say(`Hotspot ${a.id} ${p ? 'moved' : a.home ? 'placed' : 'copied here'} at ${yaw}° / ${pitch}°`);
     }
-    if (a.kind === 'arrow-add') { const r = await api('/api/link', { op: 'add', scene: sceneId, target: a.target, yaw, pitch }); say(`${r.id} → ${sceneName(a.target)} saved`); }
+    if (a.kind === 'arrow-add') { const r = await api('/api/link', { op: 'add', scene: sceneId, target: a.target, yaw, pitch, type: a.vehicle ? 'vehicle' : '' }); say(`${r.id} → ${sceneName(a.target)} saved`); }
     if (a.kind === 'arrow-move') { await api('/api/link', { op: 'move', id: a.id, yaw, pitch }); say(`${a.id} moved`); }
   } catch (err) { say(err.message, true); }
 });

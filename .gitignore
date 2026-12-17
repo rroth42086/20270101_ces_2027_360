@@ -8,3 +8,7 @@ capture_*.jpg
 panoramas/
 # development working documents (Numbers copies of the CSVs), not for the team build
 *.numbers
+# leftovers from the reference tour copied in with scene 010 (only its photo webps are used)
+010/index.html
+010/icons/
+010/map/
