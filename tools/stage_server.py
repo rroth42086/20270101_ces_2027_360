@@ -3,12 +3,15 @@
 Serves the project folder like `python3 -m http.server`, plus a small JSON API the staging page
 (stage/index.html) uses to write placements straight into the CSVs, so nothing is copied or pasted:
 
-  POST /api/hotspot  {"id", "scene", "yaw", "pitch"}            set a hotspot's placement (hotspots.csv)
+  POST /api/hotspot  {"id", "scene", "yaw", "pitch"}            set a hotspot's home placement (hotspots.csv)
+                     {"op": "clear", "id"}                      remove the home placement (scene is kept)
+  POST /api/placement {"op": "add", "hotspot", "scene", "yaw", "pitch"}  add a copy of a hotspot (placements.csv)
+                     {"op": "move", "id", "yaw", "pitch"} | {"op": "delete", "id"}
   POST /api/link     {"op": "add", "scene", "target", "yaw", "pitch"}   add a navigation arrow (links.csv)
                      {"op": "move", "id", "yaw", "pitch"} | {"op": "delete", "id"}
   POST /api/start    {"scene", "yaw", "pitch"}                  set a scene's opening view (scenes.csv)
 
-Only those three CSVs can be written. Every other column and row is kept as it was. The deployed
+Only those four CSVs can be written. Every other column and row is kept as it was. The deployed
 tour stays plain static files (same libraries as the reference); this script is a local tool only.
 Usage: python3 tools/stage_server.py [project folder] [port]
 """
@@ -22,7 +25,11 @@ PORT = int(sys.argv[2]) if len(sys.argv) > 2 else 8027
 LOCK = threading.Lock()
 
 
+DEFAULT_COLS = {'placements.csv': ['id', 'hotspot', 'scene', 'yaw', 'pitch', 'notes']}
+
+
 def read_csv(name):
+    if not (ROOT / name).exists() and name in DEFAULT_COLS: return list(DEFAULT_COLS[name]), []
     with open(ROOT / name, newline='', encoding='utf-8-sig') as f:
         r = csv.DictReader(f)
         return list(r.fieldnames or []), list(r)
@@ -45,27 +52,39 @@ def api_hotspot(b):
     cols, rows = read_csv('hotspots.csv')
     row = next((r for r in rows if r['id'] == str(b['id'])), None)
     if not row: raise ValueError(f"no hotspot {b['id']}")
-    row.update(scene=b['scene'], yaw=deg(b['yaw']), pitch=deg(b['pitch']))
+    if b.get('op') == 'clear': row.update(yaw='', pitch='')
+    else: row.update(scene=b['scene'], yaw=deg(b['yaw']), pitch=deg(b['pitch']))
     write_csv('hotspots.csv', cols, rows)
     return row
 
 
-def api_link(b):
-    cols, rows = read_csv('links.csv')
+def edit_rows(name, prefix, b, new_fields):
+    cols, rows = read_csv(name)
     op = b.get('op')
     if op == 'add':
         n = 1 + max([int(r['id'].split('-')[-1]) for r in rows if r['id'].split('-')[-1].isdigit()] or [0])
         row = {c: '' for c in cols}
-        row.update(id=f'arrow-{n}', scene=b['scene'], target=b['target'], yaw=deg(b['yaw']), pitch=deg(b['pitch']))
+        row.update(id=f'{prefix}-{n}', yaw=deg(b['yaw']), pitch=deg(b['pitch']), **{k: str(b[k]) for k in new_fields})
         rows.append(row)
     else:
         row = next((r for r in rows if r['id'] == b['id']), None)
-        if not row: raise ValueError(f"no arrow {b['id']}")
+        if not row: raise ValueError(f"no {prefix} {b['id']}")
         if op == 'move': row.update(yaw=deg(b['yaw']), pitch=deg(b['pitch']))
         elif op == 'delete': rows.remove(row)
         else: raise ValueError(f'unknown op {op}')
-    write_csv('links.csv', cols, rows)
+    write_csv(name, cols, rows)
     return row
+
+
+def api_link(b):
+    return edit_rows('links.csv', 'arrow', b, ('scene', 'target'))
+
+
+def api_placement(b):
+    if b.get('op') == 'add':
+        _, hs = read_csv('hotspots.csv')
+        if not any(r['id'] == str(b['hotspot']) for r in hs): raise ValueError(f"no hotspot {b['hotspot']}")
+    return edit_rows('placements.csv', 'copy', b, ('hotspot', 'scene'))
 
 
 def api_start(b):
@@ -77,7 +96,7 @@ def api_start(b):
     return row
 
 
-ROUTES = {'/api/hotspot': api_hotspot, '/api/link': api_link, '/api/start': api_start}
+ROUTES = {'/api/hotspot': api_hotspot, '/api/placement': api_placement, '/api/link': api_link, '/api/start': api_start}
 
 
 class Handler(SimpleHTTPRequestHandler):

@@ -16,13 +16,19 @@ def status(url):
     except Exception as e:
         return type(e).__name__
 
+pl = root / 'placements.csv'
+copies = list(csv.DictReader(open(pl, encoding='utf-8-sig'))) if pl.exists() else []
 print(f'{len(rows)} hotspots, scenes: {", ".join(sorted(scenes))}\n')
 for r in rows:
     issues = []
     if not r['headline']: issues.append('no headline')
     if not r['copy']: issues.append('no copy')
     if r['scene'] and r['scene'] not in scenes: issues.append(f"unknown scene '{r['scene']}'")
-    if not (r['scene'] and r['yaw'] and r['pitch']): issues.append('not placed')
+    extra = [c for c in copies if c['hotspot'] == r['id']]
+    for c in extra:
+        if c['scene'] not in scenes: issues.append(f"{c['id']}: unknown scene '{c['scene']}'")
+    if not (r['scene'] and r['yaw'] and r['pitch']) and not extra: issues.append('not placed')
+    elif extra: issues.append(f"+{len(extra)} cop{'y' if len(extra) == 1 else 'ies'} ({', '.join(c['scene'] for c in extra)})")
     for n in (1, 2, 3):
         label, url = r[f'cta{n}_label'], r[f'cta{n}_url']
         if label and not url: issues.append(f'CTA {n} "{label}" has no URL')

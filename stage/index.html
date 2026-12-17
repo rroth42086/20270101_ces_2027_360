@@ -39,6 +39,8 @@
   ul.items .meta .warn { color: #ff8a65; }
   ul.items .meta .ok { color: #81c784; }
   ul.items .del { padding: 0 6px; line-height: 1.4; }
+  ul.items .meta .del, ul.items .meta .add { padding: 0 5px; margin-left: 4px; font-size: 8pt; line-height: 1.3; }
+  ul.items .meta .spot { display: block; }
   ul.items .empty { cursor: default; color: rgba(255,255,255,0.4); display: block; }
 
   .hs-dot { width: 28px; height: 28px; border-radius: 50%; background: #f84018; border: 2px solid #fff; box-sizing: border-box; box-shadow: 0 0 0 2px rgba(0,0,0,0.35); cursor: pointer; }
@@ -89,19 +91,25 @@
   #map-label.show { opacity: 1; }
   #map-label .dir { color: rgba(255,255,255,0.55); font-weight: 400; }
 
+  #brand { position: fixed; left: 24px; bottom: 24px; width: clamp(104px, 9vw, 168px); z-index: 10; pointer-events: none; color: #fff; transition: color 0.35s; }
+  #brand svg { display: block; width: 100%; height: auto; overflow: visible; }
+  #brand.on-light { color: #000; }
+
 </style>
 </head>
 <body>
 <script>if (!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) { document.body.classList.add('review'); document.title = 'CES 2027 360 Tour'; }</script>
 <div id="viewer"></div>
 <div id="map"><div id="map-caption"></div><div id="map-view"><svg id="map-svg" viewBox="0 0 1200 800"></svg><div id="map-label"></div></div><nav id="map-nav" aria-label="Scenes"></nav></div>
+<div id="brand" role="img" aria-label="Aptiv"><svg viewBox="36 36 567.44 72" aria-hidden="true"><path fill="#f84018" d="M62.88,72c0,7.42-6.02,13.44-13.44,13.44s-13.44-6.02-13.44-13.44,6.02-13.44,13.44-13.44,13.44,6.02,13.44,13.44ZM590,58.56c-7.42,0-13.44,6.02-13.44,13.44s6.02,13.44,13.44,13.44,13.44-6.02,13.44-13.44-6.02-13.44-13.44-13.44Z"/><path fill="currentColor" d="M170.4,108h-18.66l-5.24-18.66h-24.2l-5.14,18.66h-18.25l21.58-72h28.34l21.58,72ZM126.33,74.62h16.04l-5.75-20.87h-4.43l-5.85,20.87ZM240.78,36c17.04,0,26.92,8.67,26.92,23.7s-9.88,24.1-26.92,24.1h-15.73v24.2h-18.76V36h34.49ZM238.36,67.77c7.36,0,10.18-2.62,10.18-7.77s-2.82-7.66-10.18-7.66h-13.31v15.43h13.31ZM364.31,52.54h-21.58v55.46h-18.76v-55.46h-21.48v-16.54h61.82v16.54ZM426.87,108h-18.76V36h18.76v72ZM470.51,36h19.64l13.61,54.25h4.44l13.51-54.25h19.23l-20.07,72h-30.2l-20.17-72Z"/></svg></div>
 <aside id="panel">
   <header>
     <h1>Staging · CES 2027 360</h1>
     <select id="scene"></select>
     <div class="row"><button id="set-start" title="Saves the current view as this scene's opening view (scenes.csv)">Set opening view</button></div>
-    <p class="hint">Click an item, then click in the panorama: it's saved straight into the CSV. <b>Esc</b> cancels. Edit text in the CSVs; this page reloads them on its own.</p>
+    <p class="hint">Click an item, then click in the panorama: it's saved straight into the CSV. A hotspot from another scene is added here as a copy; its original stays put. <b>Esc</b> cancels. Edit text in the CSVs; this page reloads them on its own.</p>
     <div class="msg" id="msg"></div>
+    <p class="hint" id="brand-info"></p>
   </header>
   <h2>Navigation arrows · links.csv</h2>
   <div style="padding: 0 12px"><div class="row" style="margin-top:0"><select id="arrow-target"></select><button id="add-arrow">+ Arrow</button></div></div>
@@ -152,7 +160,7 @@ async function api(path, body) {
   return j.row;
 }
 
-let scenes = [], hotspots = [], links = [], zones = [];
+let scenes = [], hotspots = [], links = [], copies = [], zones = [];
 let sceneId = new URLSearchParams(location.search).get('scene');
 let raw = {};
 let armed = null;
@@ -161,7 +169,15 @@ const tourScenes = () => scenes.filter(s => s.id !== '_placeholder');
 const sceneName = id => { const s = scenes.find(x => x.id === id); return s ? (s.name || s.id) : id; };
 const hasCapture = s => s && !/_placeholder/.test(s.panorama);
 const ctasOf = h => [1, 2, 3].map(n => ({ label: h[`cta${n}_label`], type: h[`cta${n}_type`], url: h[`cta${n}_url`] })).filter(c => c.label);
-const placed = h => h.scene === sceneId && num(h.yaw) && num(h.pitch);
+const homePlaced = h => num(h.yaw) && num(h.pitch);
+const spotsIn = sc => [
+  ...hotspots.filter(h => h.scene === sc && homePlaced(h)).map(h => ({ key: `hs-${h.id}`, hid: h.id, yaw: h.yaw, pitch: h.pitch, copy: null })),
+  ...copies.filter(c => c.scene === sc && num(c.yaw) && num(c.pitch) && hotspots.some(h => h.id === c.hotspot))
+    .map(c => ({ key: `hs-${c.hotspot}-${c.id}`, hid: c.hotspot, yaw: c.yaw, pitch: c.pitch, copy: c.id })),
+];
+const spotsHere = () => spotsIn(sceneId);
+const spotByKey = k => spotsHere().find(p => p.key === k);
+const scenesOf = h => [...new Set([...(homePlaced(h) && h.scene ? [h.scene] : []), ...copies.filter(c => c.hotspot === h.id).map(c => c.scene)])];
 const KINDS = ['APTIV.COM', 'ARTICLE', 'VIDEO', 'INFOGRAPHIC', 'WHITE PAPER'];
 const kindOf = h => {
   const o = (h.hover_label || '').trim().toUpperCase();
@@ -187,10 +203,10 @@ const viewer = new Viewer({ container: 'viewer', panorama: null, defaultZoomLvl:
 const markers = viewer.getPlugin(MarkersPlugin);
 
 function refreshMarkers() {
-  const hs = hotspots.filter(placed).map(h => ({
-    id: `hs-${h.id}`, position: { yaw: `${h.yaw}deg`, pitch: `${h.pitch}deg` },
+  const hs = spotsHere().map(p => ({
+    id: p.key, position: { yaw: `${p.yaw}deg`, pitch: `${p.pitch}deg` },
     html: '<div class="hs-dot"></div>', size: { width: 28, height: 28 },
-    data: { hotspot: h.id },
+    data: { hotspot: p.hid, key: p.key },
   }));
   const ar = links.filter(l => l.scene === sceneId && num(l.yaw) && num(l.pitch)).map(l => ({
     id: l.id, position: { yaw: `${l.yaw}deg`, pitch: `${l.pitch}deg` },
@@ -201,17 +217,25 @@ function refreshMarkers() {
 }
 
 function renderLists() {
-  const rank = h => h.scene === sceneId ? 0 : !h.scene ? 1 : 2;
+  const here = h => spotsHere().filter(p => p.hid === h.id);
+  const rank = h => here(h).length ? 0 : h.scene === sceneId ? 1 : !scenesOf(h).length && !h.scene ? 2 : 3;
   const meta = h => {
-    if (placed(h)) return `<span class="ok">placed · ${h.yaw}° / ${h.pitch}°</span>`;
-    if (h.scene === sceneId) return '<span class="warn">not placed yet</span>';
-    if (h.scene) return `scene ${esc(sceneName(h.scene))}`;
-    return '<span class="warn">no scene</span>';
+    const mine = here(h), others = scenesOf(h).filter(x => x !== sceneId);
+    const lines = mine.map(p => `<span class="spot"><span class="ok">${p.copy ? 'copy' : 'placed'} · ${p.yaw}° / ${p.pitch}°</span>` +
+      `<button class="del" data-unplace="${esc(p.key)}" title="Remove this placement">✕</button></span>`);
+    if (!mine.length && h.scene === sceneId) lines.push('<span class="warn">not placed yet</span>');
+    const tail = [];
+    if (others.length) tail.push(`${mine.length ? 'also in' : 'in'} ${others.map(x => esc(sceneName(x))).join(', ')}`);
+    else if (!mine.length && h.scene && h.scene !== sceneId) tail.push(`scene ${esc(sceneName(h.scene))} · not placed`);
+    else if (!mine.length && !h.scene) tail.push('<span class="warn">no scene</span>');
+    if (h.status && h.status !== 'ready') tail.push(esc(h.status));
+    return lines.join('') + tail.join(' · ');
   };
   document.getElementById('list').innerHTML = [...hotspots].sort((a, b) => rank(a) - rank(b) || a.id - b.id).map(h =>
-    `<li data-id="${esc(h.id)}" class="${armed?.kind === 'hotspot' && armed.id === h.id ? 'armed' : ''} ${rank(h) === 2 ? 'other' : ''}">` +
-    `<span class="id">${esc(h.id)}</span><span class="hl">${esc(h.headline)}</span><span></span>` +
-    `<span class="meta">${meta(h)}${h.status && h.status !== 'ready' ? ` · ${esc(h.status)}` : ''}</span></li>`).join('');
+    `<li data-id="${esc(h.id)}" class="${armed?.kind === 'hotspot' && armed.id === h.id ? 'armed' : ''} ${rank(h) === 3 ? 'other' : ''}">` +
+    `<span class="id">${esc(h.id)}</span><span class="hl">${esc(h.headline)}</span>` +
+    (here(h).length ? `<button class="add" data-copy="${esc(h.id)}" title="Add another copy in this scene">+</button>` : '<span></span>') +
+    `<span class="meta">${meta(h)}</span></li>`).join('');
 
   const mine = links.filter(l => l.scene === sceneId);
   document.getElementById('arrows').innerHTML = mine.length ? mine.map(l =>
@@ -309,18 +333,19 @@ async function setScene(id) {
   await viewer.setPanorama(`../${s.preview || s.panorama}`, { position, zoom: 0, transition: false });
   const full = s.preview ? viewer.setPanorama(`../${s.panorama}`, { transition: false, showLoader: false }) : null;
   refreshMarkers(); renderLists();
+  loadLuma(`../${s.preview || s.panorama}`);
   const pin = new URLSearchParams(location.search).get('hover');
-  const ph = pin && hotspots.find(x => x.id === pin && placed(x));
-  if (ph) { viewer.rotate({ yaw: `${ph.yaw}deg`, pitch: `${+ph.pitch + 14}deg` }); openCard(ph.id, true); }
+  const ph = pin && spotsHere().find(p => p.hid === pin);
+  if (ph) { viewer.rotate({ yaw: `${ph.yaw}deg`, pitch: `${+ph.pitch + 14}deg` }); openCard(ph.key, true); }
 }
 
 async function poll(first = false) {
   try {
-    const [sc, hs, ln] = await Promise.all([load('scenes.csv'), load('hotspots.csv'), load('links.csv')]);
-    if (sc === raw.sc && hs === raw.hs && ln === raw.ln) return;
+    const [sc, hs, ln, pl] = await Promise.all([load('scenes.csv'), load('hotspots.csv'), load('links.csv'), load('placements.csv')]);
+    if (sc === raw.sc && hs === raw.hs && ln === raw.ln && pl === raw.pl) return;
     const sceneChanged = sc !== raw.sc;
-    raw = { sc, hs, ln };
-    scenes = parseCSV(sc); hotspots = parseCSV(hs); links = parseCSV(ln);
+    raw = { sc, hs, ln, pl };
+    scenes = parseCSV(sc); hotspots = parseCSV(hs); links = parseCSV(ln); copies = parseCSV(pl);
     document.getElementById('scene').innerHTML = scenes.map(s =>
       `<option value="${esc(s.id)}">${esc(sceneName(s.id))}${s.id !== '_placeholder' && !hasCapture(s) ? ' (no capture)' : ''}</option>`).join('');
     if (first) await setScene(sceneId);
@@ -337,13 +362,27 @@ function say(t, err = false) {
   clearTimeout(msgTimer); if (t && !armed) msgTimer = setTimeout(() => (m.textContent = ''), 5000);
 }
 
-document.getElementById('list').addEventListener('click', e => {
+document.getElementById('list').addEventListener('click', async e => {
+  const un = e.target.closest('[data-unplace]');
+  if (un) {
+    e.stopPropagation();
+    const p = spotByKey(un.dataset.unplace); if (!p) return;
+    try {
+      if (p.copy) await api('/api/placement', { op: 'delete', id: p.copy });
+      else await api('/api/hotspot', { op: 'clear', id: p.hid });
+      say('Placement removed');
+    } catch (err) { say(err.message, true); }
+    return;
+  }
   const li = e.target.closest('li[data-id]'); if (!li) return;
   const h = hotspots.find(x => x.id === li.dataset.id);
-  if (placed(h)) viewer.animate({ yaw: `${h.yaw}deg`, pitch: `${h.pitch}deg`, speed: 800 });
-  if (armed?.kind === 'hotspot' && armed.id === h.id) return arm(null);
-  const moving = h.scene && h.scene !== sceneId ? ` (moves it from scene ${h.scene} to ${sceneId})` : '';
-  arm({ kind: 'hotspot', id: h.id }, `Click where “${h.headline}” goes${moving}`);
+  const addCopy = !!e.target.closest('[data-copy]');
+  const p = addCopy ? null : spotsHere().find(x => x.hid === h.id);
+  if (p) viewer.animate({ yaw: `${p.yaw}deg`, pitch: `${p.pitch}deg`, speed: 800 });
+  if (armed?.kind === 'hotspot' && armed.id === h.id && armed.key === (p?.key ?? null)) return arm(null);
+  const home = !p && !homePlaced(h) && (!h.scene || h.scene === sceneId);
+  arm({ kind: 'hotspot', id: h.id, key: p?.key ?? null, home },
+    p ? `Click the new spot for “${h.headline}”` : home ? `Click where “${h.headline}” goes` : `Click where a copy of “${h.headline}” goes (the original stays where it is)`);
 });
 document.getElementById('add-arrow').addEventListener('click', () => {
   const target = document.getElementById('arrow-target').value; if (!target) return;
@@ -378,7 +417,13 @@ viewer.addEventListener('click', async ({ data }) => {
   if (!armed) return;
   const a = armed; arm(null);
   try {
-    if (a.kind === 'hotspot') { await api('/api/hotspot', { id: a.id, scene: sceneId, yaw, pitch }); say(`Hotspot ${a.id} saved at ${yaw}° / ${pitch}°`); }
+    if (a.kind === 'hotspot') {
+      const p = a.key && spotByKey(a.key);
+      if (p?.copy) await api('/api/placement', { op: 'move', id: p.copy, yaw, pitch });
+      else if (p || a.home) await api('/api/hotspot', { id: a.id, scene: sceneId, yaw, pitch });
+      else await api('/api/placement', { op: 'add', hotspot: a.id, scene: sceneId, yaw, pitch });
+      say(`Hotspot ${a.id} ${p ? 'moved' : a.home ? 'placed' : 'copied here'} at ${yaw}° / ${pitch}°`);
+    }
     if (a.kind === 'arrow-add') { const r = await api('/api/link', { op: 'add', scene: sceneId, target: a.target, yaw, pitch }); say(`${r.id} → ${sceneName(a.target)} saved`); }
     if (a.kind === 'arrow-move') { await api('/api/link', { op: 'move', id: a.id, yaw, pitch }); say(`${a.id} moved`); }
   } catch (err) { say(err.message, true); }
@@ -387,8 +432,8 @@ viewer.addEventListener('click', async ({ data }) => {
 const hc = document.getElementById('hovercard');
 let hcId = null, hcPinned = false, hcTimer;
 function placeCard() {
-  const h = hcId && hotspots.find(x => x.id === hcId);
-  if (!h || !placed(h)) return closeCard();
+  const h = hcId && spotByKey(hcId);
+  if (!h) return closeCard();
   const rad = d => d * Math.PI / 180, view = viewer.getPosition();
   const cos = Math.sin(rad(h.pitch)) * Math.sin(view.pitch) + Math.cos(rad(h.pitch)) * Math.cos(view.pitch) * Math.cos(rad(h.yaw) - view.yaw);
   if (cos < 0.2) { hc.classList.remove('show'); return; }
@@ -403,14 +448,14 @@ function placeCard() {
 }
 function openCard(id, pinned = false) {
   clearTimeout(hcTimer);
-  if (hcId !== id) { const h = hotspots.find(x => x.id === id); if (!h) return; hc.innerHTML = cardFor(h); hcId = id; }
+  if (hcId !== id) { const p = spotByKey(id), h = p && hotspots.find(x => x.id === p.hid); if (!h) return; hc.innerHTML = cardFor(h); hcId = id; }
   hcPinned = hcPinned && hcId === id || pinned;
   placeCard();
   hc.querySelector('img')?.addEventListener('load', placeCard, { once: true });
 }
 function closeCard() { clearTimeout(hcTimer); hc.classList.remove('show'); hcId = null; hcPinned = false; }
 const closeSoon = () => { clearTimeout(hcTimer); if (!hcPinned) hcTimer = setTimeout(closeCard, 250); };
-markers.addEventListener('enter-marker', ({ marker }) => { if (marker.data?.hotspot && !armed) openCard(marker.data.hotspot); });
+markers.addEventListener('enter-marker', ({ marker }) => { if (marker.data?.key && !armed) openCard(marker.data.key); });
 markers.addEventListener('leave-marker', ({ marker }) => { if (marker.data?.hotspot) closeSoon(); });
 hc.addEventListener('mouseenter', () => clearTimeout(hcTimer));
 hc.addEventListener('mouseleave', closeSoon);
@@ -420,11 +465,54 @@ window.addEventListener('resize', () => hcId && placeCard());
 markers.addEventListener('select-marker', ({ marker }) => {
   if (armed) return;
   if (marker.data?.target) { closeCard(); return setScene(marker.data.target); }
-  if (marker.data?.hotspot) { lastMarkerClick = Date.now(); openCard(marker.data.hotspot, true); }
+  if (marker.data?.key) { lastMarkerClick = Date.now(); openCard(marker.data.key, true); }
 });
 let lastMarkerClick = 0;
 viewer.addEventListener('click', () => { if (hcPinned && Date.now() - lastMarkerClick > 100) closeCard(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeCard(); arm(null); } });
+
+const brand = document.getElementById('brand');
+const BRAND_SWITCH_L = 50, BRAND_HYST = 4, LW = 512, LH = 256;
+const lumaCtx = Object.assign(document.createElement('canvas'), { width: LW, height: LH }).getContext('2d', { willReadFrequently: true });
+let lumaPx = null, lumaToken = 0, brandLight = null, brandRaf = 0;
+const lin = c => (c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+const lstar = Y => Y > 216 / 24389 ? 116 * Math.cbrt(Y) - 16 : Y * 24389 / 27;
+async function loadLuma(url) {
+  const t = ++lumaToken; lumaPx = null; brandLight = null;
+  const img = new Image(); img.src = url;
+  try { await img.decode(); } catch { return; }
+  if (t !== lumaToken) return;
+  lumaCtx.drawImage(img, 0, 0, LW, LH);
+  lumaPx = lumaCtx.getImageData(0, 0, LW, LH).data;
+  updateBrand();
+}
+function brandBackdropL() {
+  const v = document.getElementById('viewer').getBoundingClientRect(), b = brand.getBoundingClientRect(), pad = 8;
+  let sum = 0, n = 0;
+  for (let i = 0; i < 12; i++) for (let j = 0; j < 4; j++) {
+    const p = viewer.dataHelper.viewerCoordsToSphericalCoords({
+      x: b.left - v.left - pad + (b.width + 2 * pad) * (i + 0.5) / 12,
+      y: b.top - v.top - pad + (b.height + 2 * pad) * (j + 0.5) / 4 });
+    if (!p) continue;
+    const u = ((p.yaw / (2 * Math.PI) + 0.5) % 1 + 1) % 1, w = Math.min(1 - 1e-6, Math.max(0, 0.5 - p.pitch / Math.PI));
+    const k = (Math.floor(w * LH) * LW + Math.floor(u * LW)) * 4;
+    sum += 0.2126 * lin(lumaPx[k]) + 0.7152 * lin(lumaPx[k + 1]) + 0.0722 * lin(lumaPx[k + 2]); n++;
+  }
+  return n ? lstar(sum / n) : null;
+}
+function updateBrand() {
+  if (!lumaPx) return;
+  const L = brandBackdropL(); if (L == null) return;
+  if (brandLight == null) brandLight = L > BRAND_SWITCH_L;
+  else if (brandLight ? L < BRAND_SWITCH_L - BRAND_HYST : L > BRAND_SWITCH_L + BRAND_HYST) brandLight = !brandLight;
+  brand.classList.toggle('on-light', brandLight);
+  brand.dataset.l = L.toFixed(1);
+  document.getElementById('brand-info').textContent = `Logo: ${brandLight ? 'black' : 'white'} · backdrop L* ${L.toFixed(0)} (switches at ${BRAND_SWITCH_L} ± ${BRAND_HYST})`;
+}
+const queueBrand = () => { brandRaf ||= requestAnimationFrame(() => { brandRaf = 0; updateBrand(); }); };
+viewer.addEventListener('position-updated', queueBrand);
+viewer.addEventListener('zoom-updated', queueBrand);
+window.addEventListener('resize', queueBrand);
 
 zones = (await (await fetch('../map/zones.json', { cache: 'no-store' })).json()).zones;
 await poll(true);
