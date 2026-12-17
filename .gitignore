@@ -6,3 +6,5 @@ _source/
 # stitched source JPGs (rebuild webps with tools/make_panos.py) and superseded early conversions
 capture_*.jpg
 panoramas/
+# development working documents (Numbers copies of the CSVs), not for the team build
+*.numbers
