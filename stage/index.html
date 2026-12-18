@@ -56,13 +56,16 @@
   .psv-tooltip-content h1 { margin: 0; font: 400 12pt 'Formular', system-ui, sans-serif; }
   .psv-tooltip-content h2 { margin: 0 0 0.4em; font: 700 8pt 'Formular', system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255,255,255,0.55); }
 
-  #hovercard { position: fixed; z-index: 15; width: 320px; box-sizing: border-box; padding: 0.8em; background: #000; border-radius: 2px; color: #fff;
+  #hovercard { position: fixed; z-index: 15; width: min-content; min-width: 320px; box-sizing: border-box; padding: 0.8em; background: #000; border-radius: 2px; color: #fff;
     opacity: 0; visibility: hidden; transition: opacity 0.15s, visibility 0s 0.15s; }
   #hovercard.show { opacity: 1; visibility: visible; transition: opacity 0.15s; }
   #hovercard .tt-kind { display: block; margin: 0 0 0.6em; font: 700 8pt 'Formular', system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255,255,255,0.55); }
   #hovercard img { display: block; width: calc(100% + 1.6em); aspect-ratio: 16 / 9; object-fit: cover; margin: 0 -0.8em 0.7em; }
-  #hovercard h1 { margin: 0 0 0.4em; font: 400 12pt 'Formular', system-ui, sans-serif; }
+  #hovercard h1 { margin: 0 0 0.4em; font: 400 12pt 'Formular', system-ui, sans-serif; white-space: nowrap; }
   #hovercard h1:last-child { margin-bottom: 0; }
+  #hovercard h2 { margin: 0.9em 0 0.25em; font: 700 8pt 'Formular', system-ui, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: rgba(255,255,255,0.85); }
+  #hovercard h1 + h2 { margin-top: 0; }
+  #hovercard p + p { margin-top: 0.6em; }
   #hovercard p { margin: 0; font: 400 10pt 'Formular', system-ui, sans-serif; color: rgba(255,255,255,0.65); line-height: 1.4; }
   #hovercard .ctas { margin-top: 0.9em; }
   #hovercard .ctas a, #hovercard .ctas span { display: flex; justify-content: space-between; padding: 0.7em 0 0; margin-top: 0.7em; border-top: 1px solid rgba(255,255,255,0.2);
@@ -195,9 +198,13 @@ const kindOf = h => {
   return 'APTIV.COM';
 };
 const ctaIcon = c => (c.type || '').toLowerCase() === 'video' ? '▶' : (c.type || '').toLowerCase() === 'pdf' ? '↓' : '→';
+const copyHtml = h => (h.subhead ? `<h2>${esc(h.subhead)}</h2>` : '') + (h.copy || '').split(/\n\s*\n/).map(b => b.trim()).filter(Boolean).map(b => {
+  const [first, ...rest] = b.split('\n');
+  return rest.length && /^[A-Z0-9&,()\-\s]+$/.test(first.trim()) ? `<h2>${esc(first.trim())}</h2><p>${esc(rest.join(' '))}</p>` : `<p>${esc(b.replace(/\n/g, ' '))}</p>`;
+}).join('');
 const cardFor = h => `<span class="tt-kind">${esc(kindOf(h))}</span>` +
   (h.thumbnail ? `<img src="../${esc(h.thumbnail)}" alt="">` : '') +
-  `<h1>${esc(h.headline)}</h1>${h.copy ? `<p>${esc(h.copy)}</p>` : ''}` +
+  `<h1>${esc(h.headline)}</h1>${copyHtml(h)}` +
   (ctasOf(h).length ? `<div class="ctas">${ctasOf(h).map(c => c.url
     ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.label)}<span aria-hidden="true" style="all:unset">${ctaIcon(c)}</span></a>`
     : `<span title="${esc(c.type || 'link')} not supplied yet">${esc(c.label)}<i style="font-style:normal">TBD</i></span>`).join('')}</div>` : '');
