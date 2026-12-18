@@ -1,4 +1,4 @@
-"""Extract the hover zones from map.ai (Illustrator, saved with PDF compatibility).
+"""Extract the hover zones from map/source/map.ai (Illustrator, saved with PDF compatibility).
 Each layer named 01-09 holds one filled shape on the 1200x800 artboard (page 1). Writes
 map/zones.json: [{"id": "01", "d": "<SVG path in 1200x800 top-left coordinates>"}, ...].
 Usage: python3 tools/ai_zones.py [project folder]"""
@@ -6,7 +6,7 @@ import json, re, sys, zlib
 from pathlib import Path
 
 root = Path(sys.argv[1] if len(sys.argv) > 1 else '.')
-data = (root / 'map.ai').read_bytes()
+data = (root / 'map' / 'source' / 'map.ai').read_bytes()
 objs = {int(m.group(1)): m.group(2) for m in re.finditer(rb'(\d+) 0 obj(.*?)endobj', data, re.S)}
 
 def stream(n):

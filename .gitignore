@@ -1,14 +1,8 @@
 .DS_Store
-# large source panoramas live outside git; only web-sized scene photos are committed
+# camera sources stay on the Desktop project only: stitched JPGs and DNGs (rebuild webps with tools/make_panos.py)
 _source/
 *.insv
 *.dng
-# stitched source JPGs (rebuild webps with tools/make_panos.py) and superseded early conversions
 capture_*.jpg
-panoramas/
-# development working documents (Numbers copies of the CSVs), not for the team build
+# Numbers working copies of the CSVs (export to CSV to publish changes)
 *.numbers
-# leftovers from the reference tour copied in with scene 010 (only its photo webps are used)
-010/index.html
-010/icons/
-010/map/

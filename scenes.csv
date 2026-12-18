@@ -1,12 +1,12 @@
 ﻿id,name,panorama,preview,source,draft,start_yaw,start_pitch,notes
 01,Aptiv Pavilion,01/photo.webp,01/photo-preview.webp,_source/capture_01_template.jpg,yes,348.2,3.7,CES 2026 capture_01 (placeholder)
-02,Reception,02/photo.webp,02/photo-preview.webp,02/capture_02.jpg,yes,231.8,-11.8,CES 2026 capture_02 (placeholder)
-03,Tech Theater,03/photo.webp,03/photo-preview.webp,03/capture_03.jpg,yes,76.0,-7.2,CES 2026 capture_03 (placeholder)
-04,Hospitality,04/photo.webp,04/photo-preview.webp,04/capture_04.jpg,yes,59.5,-7.2,CES 2026 capture_04 (placeholder)
-05,Lounge,05/photo.webp,05/photo-preview.webp,05/capture_05.jpg,yes,90.7,-19.1,CES 2026 capture_05 (placeholder)
+02,Reception,02/photo.webp,02/photo-preview.webp,_source/capture_02.jpg,yes,231.8,-11.8,CES 2026 capture_02 (placeholder)
+03,Tech Theater,03/photo.webp,03/photo-preview.webp,_source/capture_03.jpg,yes,76.0,-7.2,CES 2026 capture_03 (placeholder)
+04,Hospitality,04/photo.webp,04/photo-preview.webp,_source/capture_04.jpg,yes,59.5,-7.2,CES 2026 capture_04 (placeholder)
+05,Lounge,05/photo.webp,05/photo-preview.webp,_source/capture_05.jpg,yes,90.7,-19.1,CES 2026 capture_05 (placeholder)
 06,Meeting Room,scenes/_placeholder/photo.jpg,,,,0,0,NO CAPTURE YET — placeholder grid
 07,Supply Chain,scenes/_placeholder/photo.jpg,,,,0,0,NO CAPTURE YET — placeholder grid
-08,Functional Demo Vehicles,08/photo.webp,08/photo-preview.webp,08/capture_08.jpg,yes,290.7,-11.6,CES 2026 capture_08 (placeholder)
-09,Test Track,09/photo.webp,09/photo-preview.webp,09/capture_09.jpg,yes,124.8,-12.9,CES 2026 capture_09 (placeholder)
-010,Volvo XC90 User Experience Demo,010/photo.webp,010/photo-preview.webp,,yes,0.5,-13.9,Placeholder: vehicle interior from the reference tour
+08,Functional Demo Vehicles,08/photo.webp,08/photo-preview.webp,_source/capture_08.jpg,yes,290.7,-11.6,CES 2026 capture_08 (placeholder)
+09,Test Track,09/photo.webp,09/photo-preview.webp,_source/capture_09.jpg,yes,124.8,-12.9,CES 2026 capture_09 (placeholder)
+10,Volvo XC90 User Experience Demo,10/photo.webp,10/photo-preview.webp,,yes,0.5,-13.9,Placeholder: vehicle interior from the reference tour
 _placeholder,Placeholder grid,scenes/_placeholder/photo.jpg,,,,0,0,staging only

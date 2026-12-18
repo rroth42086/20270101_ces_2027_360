@@ -41,7 +41,7 @@
       "problemMatcher": []
     },
     {
-      "label": "Rebuild map zones from map.ai",
+      "label": "Rebuild map zones from map/source/map.ai",
       "detail": "Re-extract layers 01-09 \u2192 map/zones.json",
       "type": "shell",
       "command": "python3 -I \"${workspaceFolder}/tools/ai_zones.py\" \"${workspaceFolder}\"",
